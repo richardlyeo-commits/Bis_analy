@@ -1,0 +1,1159 @@
+<!doctype html>
+<!-- ★ 프로그램 버전: v20261124-05  (파일 이름의 번호와 같습니다) -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="program-version" content="v20261124-05">
+<title>기사 운행 분석기 (간결판)</title>
+<style>
+/* 화면 색과 글자 모양. 숫자(#...)만 바꾸면 색이 바뀝니다 */
+:root{
+  --bg:#f3f5f4; --panel:#fff; --fg:#17211d; --muted:#5b6862; --line:#d5dcd8;
+  --accent:#0b6b4f; --accent-fg:#fff;
+  --red:#a32d2d; --red-bg:#fbe3e3;      /* 밀착(앞차에 붙음) */
+  --amb:#8a4a06; --amb-bg:#fdecd9;      /* 지연(앞차와 벌어짐) */
+  --ok:#1d6b3a; --ok-bg:#dff3e6; --gray-bg:#eceeed;
+  --font:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#121815; --panel:#1b2420; --fg:#e8efeb; --muted:#9aa8a1; --line:#2e3a34;
+  --accent:#4fc79a; --accent-fg:#06221a;
+  --red:#ff9a9a; --red-bg:#4a2323; --amb:#f0a15c; --amb-bg:#3b2a17; --ok:#74d39a; --ok-bg:#173324; --gray-bg:#26302b; color-scheme:dark;}}
+:root[data-theme="dark"]{   /* 보는 곳에서 '어두운 화면'을 고른 경우 */
+  --bg:#121815; --panel:#1b2420; --fg:#e8efeb; --muted:#9aa8a1; --line:#2e3a34;
+  --accent:#4fc79a; --accent-fg:#06221a;
+  --red:#ff9a9a; --red-bg:#4a2323; --amb:#f0a15c; --amb-bg:#3b2a17; --ok:#74d39a; --ok-bg:#173324; --gray-bg:#26302b; color-scheme:dark;}
+[hidden]{display:none !important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:17px;line-height:1.6;margin:0;padding:20px 14px}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.6rem;margin:0} h2{font-size:1.2rem;margin:0 0 8px} h3{font-size:1.05rem;margin:12px 0 6px}
+.ver{font-size:.85rem;color:var(--muted);font-weight:400}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.step{display:inline-block;background:var(--accent);color:var(--accent-fg);border-radius:6px;padding:0 8px;margin-right:6px;font-size:.95rem}
+.note{color:var(--muted);font-size:.92rem;margin:4px 0 8px}
+.drop{display:block;border:2px dashed var(--accent);border-radius:8px;padding:22px;text-align:center;cursor:pointer}
+.drop.over{background:var(--ok-bg)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+input[type=text],input[type=number],select{font:inherit;font-size:1rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+input.time{width:5.5em} input.num{width:4em}
+button{font:inherit;font-size:.95rem;background:var(--accent);color:var(--accent-fg);border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+button.link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card b{display:block;font-size:1.5rem}
+.card span{color:var(--muted);font-size:.88rem}
+.card.bad{background:var(--red-bg);border-color:var(--red)} .card.warn{background:var(--amb-bg);border-color:var(--amb)} .card.good{background:var(--ok-bg);border-color:var(--ok)}
+.scroll{overflow:auto;max-height:65vh}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px;text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);z-index:1}
+td.c,th.c{text-align:center} td.r{text-align:right}
+td.mil{background:var(--red-bg);color:var(--red);font-weight:700}   /* 밀착 칸 */
+td.ji{background:var(--amb-bg);color:var(--amb);font-weight:700}    /* 지연 칸 */
+td.me{background:var(--gray-bg);font-weight:700}                   /* '나' 칸 */
+tr.sel td{outline:2px solid var(--accent);outline-offset:-2px}
+.tag{display:inline-block;border-radius:5px;padding:0 7px;font-size:.88rem}
+.tag.mil{background:var(--red-bg);color:var(--red)} .tag.ji{background:var(--amb-bg);color:var(--amb)}
+.tag.ok{background:var(--ok-bg);color:var(--ok)} .tag.gray{background:var(--gray-bg);color:var(--muted)}
+.explain{background:var(--gray-bg);border-radius:8px;padding:10px 14px;margin:8px 0}
+#msg{font-weight:700;margin:8px 0 0}
+th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:help}   /* [v04] 설명이 있는 곳은 마우스 모양이 물음표로 바뀝니다 */
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>기사 운행 분석기 <span class="ver">간결판 · <span id="vertop"></span></span></h1>
+    <p id="oldlink" class="note" hidden><a href="index.html">← 기존 점검기(사내규정판) 열기</a> · 기존 점검기에서 암호로 연 이름표를 여기서도 같이 씁니다.</p>
+    <p class="note">BIS 운행기록 CSV로 ① 첫차·막차 출발 준수 ② 운행 중 앞차와 간격을 기사 본인이 바꿨는지를 봅니다. 사내 선정 규정과는 별개인 분석·상담용입니다. 파일은 이 컴퓨터 안에서만 처리됩니다. 단추·표 머리글·색칠된 칸에 마우스를 올리면 설명이 나옵니다.</p>
+  </header>
+
+  <!-- ① 파일 올리기 -->
+  <section class="panel">
+    <h2><span class="step">1</span>파일 올리기</h2>
+    <label class="drop" id="drop" for="file">
+      <b>BIS 운행기록 CSV를 끌어다 놓거나 눌러서 고르세요</b><br>
+      <span class="note">여러 주 파일을 한꺼번에 골라도 됩니다. 같은 날짜가 겹치면 한 번만 셉니다.</span>
+      <input id="file" type="file" accept=".csv" multiple hidden>
+    </label>
+    <div class="row">
+      <label for="namefile">운전자 이름표 (ERP txt 또는 엑셀)</label>
+      <input id="namefile" type="file" accept=".txt,.csv,.xlsx,.xls">
+      <label for="dept" class="note" style="margin:0">ERP 부서 글자</label>
+      <input id="dept" type="text" value="월암" style="width:5em">
+      <span id="namestate" class="note" style="margin:0"></span>
+    </div>
+    <p id="msg" role="status"></p>
+    <p id="loaded" class="note"></p>
+  </section>
+
+  <!-- 노선 설정: CSV를 올리면 나타납니다 -->
+  <section class="panel" id="setpanel" hidden>
+    <h2>노선 설정 <span class="note">(노선마다 한 번만 넣으면 이 컴퓨터에 기억됩니다)</span></h2>
+    <div class="row">
+      <label for="routesel">노선</label><select id="routesel"></select>
+      <label for="first">첫차 출발</label><input id="first" class="time" type="text" placeholder="05:30">
+      <label for="last">막차 출발</label><input id="last" class="time" type="text" placeholder="22:40">
+      <label for="ampm">근무 나누는 시각</label><input id="ampm" class="num" type="number" min="0" max="23" step="1" placeholder="자동">시
+      <span class="note" style="margin:0">(비워 두면 날마다 자동으로 찾습니다)</span>
+    </div>
+    <div class="row">
+      <span>첫차·막차 허용:</span>
+      <label for="early">일찍</label><input id="early" class="num" type="number" min="0" step="1">분까지
+      <label for="late">늦게</label><input id="late" class="num" type="number" min="0" step="1">분까지
+      <button id="saveset" type="button">저장하고 다시 계산</button>
+    </div>
+  </section>
+
+  <!-- ② 결과 요약 -->
+  <section class="panel" id="sumpanel" hidden>
+    <h2><span class="step">2</span><span id="sumtitle">결과</span></h2>
+    <div class="cards" id="cards"></div>
+    <details id="shiftinfo" style="margin-top:10px"></details>
+    <h3>첫차·막차 출발 점검</h3>
+    <p class="note">기점(첫 정류장)에서 실제로 찍힌 출발 시각을 설정한 계획 시각과 비교합니다. 계획과 30분 넘게 차이 나면 기사 위반이 아니라 BIS 기록이 빠졌을 수 있어 '기록 확인'으로 따로 표시합니다.</p>
+    <div class="row"><label><input type="checkbox" id="fl_onlybad" checked> 위반·확인만 보기</label></div>
+    <div class="scroll" style="max-height:40vh"><table id="fltable"></table></div>
+    <h3>기사별 요약 <span class="note">(이름을 누르면 3단계 근거가 나옵니다)</span></h3>
+    <p class="note"><b>본인 운행</b> = 출발 때는 괜찮았는데 운행 중에 앞차와 간격을 좁히거나 벌린 운행. <b>앞차 연쇄</b> = 앞차가 먼저 그 앞차와 벌어지거나 붙어서 생긴 것. <b>출발부터</b> = 첫 정류장부터 이미 간격이 나빴던 것(배차·차고지 출발 확인 필요). 기사 평가는 <b>본인 운행</b>과 <b>첫차·막차</b>만 봅니다.</p>
+    <div class="row"><label for="search">기사 찾기</label><input id="search" type="text" placeholder="이름이나 ID"></div>
+    <div class="scroll"><table id="drvtable"></table></div>
+  </section>
+
+  <!-- [v02] 통계로 보기 -->
+  <section class="panel" id="statpanel" hidden>
+    <h2>통계로 보기 — 정말 많은 건가, 우연인가</h2>
+    <p class="note">기사마다 <b>실제 '본인 운행' 문제 건수</b>를 <b>기대 건수</b>(평균적인 기사가 똑같은 시간대·요일의 운행을 탔다면 나왔을 건수)와 비교합니다. 저녁·주말을 많이 맡아 불리한 기사도 공정하게 비교됩니다.
+      점이 <b>바깥 빨간 선(99.8%) 위</b>면 우연으로 보기 어려울 만큼 많은 것, <b>안쪽 주황 선(95%) 위</b>면 많은 편입니다. 선 안쪽은 우연히 생길 수 있는 차이입니다. 운행이 적은 기사일수록(왼쪽) 깔때기가 넓습니다.</p>
+    <div id="funnel" style="position:relative;width:100%;height:340px"></div>
+    <p class="note" id="statnote"></p>
+    <div class="scroll" style="max-height:40vh"><table id="stattable"></table></div>
+  </section>
+
+  <!-- ③ 기사 한 명 근거 -->
+  <section class="panel" id="drvpanel" hidden></section>
+
+  <!-- ③-2 5대 줄 세워 보기 -->
+  <section class="panel" id="fivepanel" hidden></section>
+
+  <!-- ④ 원본 기록 -->
+  <section class="panel" id="rawpanel" hidden></section>
+
+  <p class="note">프로그램 버전 <span id="verbot"></span></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// =====================================================================
+// 기사 운행 분석기 (간결판)   버전: v20261124-05   ← 날짜-일련번호
+// (버전을 올릴 때는 맨 윗줄 주석, meta, 아래 VERSION, 이 줄 4곳을 같이 고칩니다)
+//
+// 이 프로그램이 하는 일 (쉬운 말)
+//  1) 첫차·막차: 그날 가장 먼저/가장 늦게 기점을 출발한 운행의 실제 시각을 계획 시각과 비교합니다.
+//  2) 운행 중 간격: 정류장마다 '앞차와 몇 분 차이로 지나갔나'를 잽니다.
+//     - 기준 = 같은 묶음(오전 1회차끼리, 오후 2회차끼리...) 차들의 평균 배차간격
+//     - 밀착 = 기준의 30% 미만, 지연 = 기준의 170% 초과  (숫자는 아래 [기준값]에서 바꿈)
+//     - 밀착(또는 지연) 정류장이 3곳 이상인 운행만 '문제 운행'으로 봅니다.
+//  3) 문제 운행마다 원인을 셋 중 하나로 나눕니다.
+//     - 출발부터 : 첫 정류장에서 이미 같은 문제였음 → 기사 탓으로 보지 않음(배차실 조정 가능성)
+//     - 앞차 연쇄: 문제 정류장의 절반 이상에서, 앞차가 먼저 그 앞차(앞앞차)와 반대 문제였음
+//     - 본인 운행: 위 둘이 아닌 경우 → 기사 몫
+//  4) 근거를 보여 줄 때 앞앞차·앞차·나·뒤차·뒤뒤차 5대를 함께 보여 주고, 마지막에는 BIS 원본 시각을 그대로 보여 줍니다.
+//  5) [v20261124-02 추가] 통계: 기사마다 '실제 본인 운행 문제 건수'를 '평균 기사였다면 나왔을 건수(기대 건수)'와 비교하고,
+//     그 차이가 우연으로 나올 수 있는 정도인지(포아송 분포) 계산해 깔때기 그림으로 보여 줍니다.
+// 크게 3부분: [기준값] → [계산하는 부분] → [화면에 보여 주는 부분]
+// [v20261124-02 변경] 통계 판정(기대 건수, 우연 확률, 깔때기 그림) 추가. 기존 판정 방식은 그대로.
+// [v20261124-03 변경] 오전·오후를 나누는 시각을 정해 두지 않고, 날마다 기사들의 운행 시각에서 자동으로 찾음.
+//                     첫 운행이 BIS에서 빠진 기사도 남은 운행 시각으로 알맞은 근무·회차에 넣음. 나눈 결과를 화면에서 확인 가능.
+// [v20261124-04 변경] 단추·입력칸·표 머리글·카드·판정 글자·색칠된 칸에 마우스를 올리면 설명이 뜸 (맨 아래 '도움말' 부분). 계산은 그대로.
+// [v20261124-05 변경] GitHub(기존 점검기와 같은 주소)에 simple.html로 올림. 그곳에서 열면 맨 위에 '기존 점검기 열기' 링크가 보이고,
+//                     기존 점검기에서 암호로 연 이름표를 같이 씀(같은 주소라서). 계산은 그대로.
+// =====================================================================
+var VERSION = 'v20261124-05';
+
+// ---------- [기준값] 여기 숫자만 바꾸면 판정이 더 엄격/느슨해집니다 ----------
+var 밀착_배수 = 0.3;        // 앞차와 간격이 기준의 0.3배 미만이면 '밀착 정류장'
+var 지연_배수 = 1.7;        // 앞차와 간격이 기준의 1.7배 초과면 '지연 정류장'
+var 최소_위반곳 = 3;        // 밀착(지연) 정류장이 이 개수 이상이어야 '문제 운행'으로 봅니다 (한두 곳은 신호·승객 때문일 수 있어서)
+var 연쇄_비율 = 0.5;        // 문제 정류장 중 이 비율 이상에서 앞차가 반대 문제면 '앞차 연쇄'
+var 기준제외_초 = 10800;    // 묶음 가운데 시각에서 3시간 넘게 벗어난 차는 평균 간격 계산에서 뺍니다(대차 등)
+var 기록확인_분 = 30;       // 첫차·막차가 계획과 이만큼 넘게 차이 나면 '기록 확인'(BIS 누락 가능)
+var 기본설정 = { 일찍: 1, 늦게: 3 };   // 처음 쓰는 노선의 기본값 (근무 나누는 시각은 [v03]부터 자동)
+// [v02] 통계 기준값
+var 주의_확률 = 0.025;     // 우연히 이만큼 많이 나올 확률이 2.5%보다 작으면 '많은 편(주의)'   (깔때기 바깥 선 95%)
+var 확실_확률 = 0.001;     // 0.1%보다 작으면 '확실히 많음'                                    (깔때기 바깥 선 99.8%)
+var 최소_기대 = 1;         // 기대 건수가 이보다 작으면 판단하지 않습니다(자료가 너무 적음)
+
+// =====================================================================
+// [계산하는 부분] 화면과 상관없이 숫자만 다룹니다
+// =====================================================================
+
+// '06:31:17' 같은 글자를 '0시부터 몇 초'인 숫자로 바꿉니다. 빈칸이면 null(없음).
+// 엑셀에서 다시 저장해 '5:03', '오후 5:03:00', 소수(0.21) 모양이 되어도 읽습니다.
+function 초로(t) {
+  t = String(t == null ? '' : t).trim();
+  if (t === '') return null;
+  var 오후 = /오후|PM/i.test(t), 오전 = /오전|AM/i.test(t);
+  t = t.replace(/오전|오후|AM|PM/gi, '').trim();
+  if (t.indexOf(':') < 0) {                       // 소수로 저장된 시각
+    var f = parseFloat(t);
+    return (isFinite(f) && f >= 0 && f < 1 && /^[0-9.]+$/.test(t)) ? Math.round(f * 86400) : null;
+  }
+  var p = t.split(':'), h = +p[0];
+  if (오후 && h < 12) h += 12;
+  if (오전 && h === 12) h = 0;
+  return h * 3600 + (+p[1] || 0) * 60 + (+p[2] || 0);
+}
+// 초 → '06:31' (시:분)
+function 시분(sec) {
+  if (sec == null) return '';
+  sec = Math.round(sec) % 86400;
+  return String(Math.floor(sec / 3600)).padStart(2, '0') + ':' + String(Math.floor(sec % 3600 / 60)).padStart(2, '0');
+}
+// 초 → '06:31:17' (시:분:초) — 원본 기록을 보여 줄 때
+function 시분초(sec) {
+  if (sec == null) return '';
+  sec = Math.round(sec) % 86400;
+  return 시분(sec) + ':' + String(sec % 60).padStart(2, '0');
+}
+// 분(소수) → '6분42초'. 음수면 앞에 '-'
+function 분초(min) {
+  if (min == null) return '';
+  var s = Math.round(min * 60), 부호 = s < 0 ? '-' : ''; s = Math.abs(s);
+  return 부호 + Math.floor(s / 60) + '분' + String(s % 60).padStart(2, '0') + '초';
+}
+function 소수1(x) { return Math.round(x * 10) / 10; }
+function 중앙값(a) { var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+function 평균(a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
+function 요일(d) { return '일월화수목금토'[new Date(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)).getDay()]; }
+function 날짜꼴(d) { return d.slice(4, 6) + '/' + d.slice(6, 8) + '(' + 요일(d) + ')'; }
+// 기사 ID가 비었거나 000000이면 '입력 안 한 것'
+function ID없음(id) { return id == null || id === '' || /^0+$/.test(String(id)); }
+// 숫자만 있는 번호는 6자리로 맞춥니다 (8924 → 008924)
+function 여섯자리(id) { id = String(id == null ? '' : id).trim(); return /^\d+$/.test(id) ? id.padStart(6, '0') : id; }
+// 차량 번호에서 뒤 4자리만 (경기70아1234 → 1234)
+function 차번(v) { return String(v || '').slice(-4); }
+
+// CSV 글자를 '줄 x 칸' 표로 나눕니다. 따옴표 안의 쉼표도 처리합니다. 칸 구분이 ; 이나 탭이어도 읽습니다.
+function 표로(text) {
+  var 첫줄 = text.split('\n')[0], 구분 = ',';
+  var 쉼 = (첫줄.match(/,/g) || []).length, 세 = (첫줄.match(/;/g) || []).length, 탭 = (첫줄.match(/\t/g) || []).length;
+  if (세 > 쉼) 구분 = ';';
+  if (탭 > Math.max(쉼, 세)) 구분 = '\t';
+  var rows = [], row = [], cur = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === 구분) { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+// 여러 날이 이어 붙은 파일을 '운행일' 줄 기준으로 하루씩 자릅니다.
+function 하루씩(rows) {
+  var 시작 = [];
+  rows.forEach(function (r, i) { if (r.length && String(r[0]).trim() === '운행일') 시작.push(i); });
+  return 시작.map(function (a, i) { return rows.slice(a, i + 1 < 시작.length ? 시작[i + 1] : rows.length); });
+}
+// 날짜를 '20261124' 모양으로 맞춥니다 ('2026-11-24', '2026/11/24 0:00' 도 읽음)
+function 날짜정리(v) {
+  var t = String(v == null ? '' : v).trim(), m = t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  return m ? m[1] + m[2].padStart(2, '0') + m[3].padStart(2, '0') : t.replace(/\D/g, '').slice(0, 8);
+}
+
+// 하루치 줄들을 '운행 정보'와 '정류소 통과 시각'으로 나눕니다. (BIS 운행기록 파일 모양)
+function 하루해석(rows) {
+  var 헤더 = {};                                   // 위쪽 정보줄: 4번째 칸 이름(예: '버스번호▶')을 열쇠로
+  for (var i = 0; i < 12 && i < rows.length; i++) {
+    var r = rows[i];
+    if (r.length > 4 && String(r[3]).trim()) 헤더[String(r[3]).trim()] = r.slice(4);
+  }
+  if (!헤더['버스번호▶'] || !헤더['운행사원ID▶']) throw new Error('BIS 운행기록 파일 모양이 아닙니다. 원본 CSV를 올려 주세요.');
+  var n = 헤더['버스번호▶'].length, trips = [];
+  for (var k = 0; k < n; k++) {
+    trips.push({ 차량: String(헤더['버스번호▶'][k]).trim(), 사원: 여섯자리(헤더['운행사원ID▶'][k]),
+                 BIS회차: 헤더['운행회차▶'] ? parseInt(헤더['운행회차▶'][k], 10) : k + 1 });
+  }
+  var start = 0;                                   // 정류소 시각표는 'LENGTH'로 시작하는 줄 다음부터
+  while (start < rows.length && String(rows[start][0]).indexOf('LENGTH') !== 0) start++;
+  start++;
+  var stops = [];
+  for (var j = start; j < rows.length; j++) {
+    var q = rows[j];
+    if (q.length < 5 || !String(q[1] || '').trim()) continue;
+    while (q.length < 4 + n) q.push('');           // 끝칸이 잘린 줄은 빈칸으로 채움
+    stops.push({ 구분: String(q[2]).trim(), 이름: String(q[3]).trim(), 시각: q.slice(4, 4 + n).map(초로) });
+  }
+  // 자정을 넘으면 시각이 갑자기 작아집니다. 그때 하루(86400초)를 더해 이어 붙입니다.
+  for (var t = 0; t < n; t++) {
+    var add = 0, prev = null;
+    stops.forEach(function (s) {
+      var v = s.시각[t]; if (v == null) return;
+      if (prev != null && v + add < prev - 3600) add += 86400;
+      s.시각[t] = v + add; prev = v + add;
+    });
+  }
+  return { 날짜: 날짜정리(rows[0][1]), 노선: String(rows[1][1]).trim(), trips: trips, stops: stops };
+}
+
+// 간격 하나를 '밀착' / '지연' / '' 로 판정합니다.
+function 종류판정(간격, 기준) {
+  if (간격 == null || 기준 == null) return '';
+  if (간격 < 기준 * 밀착_배수) return '밀착';
+  if (간격 > 기준 * 지연_배수) return '지연';
+  return '';
+}
+
+// [v03] 근무(오전/오후) 자동으로 나누기
+// 쉬운 설명:
+//  ① 기사마다 그날 첫 운행 시각을 시간순으로 줄 세우면, 오전 근무 기사들은 새벽에, 오후 근무 기사들은 낮에 몰려 있습니다.
+//     바로 앞 기사와 첫 운행 시각이 '최소_근무간격_분' 이상 벌어진 곳을 근무가 바뀌는 곳으로 봅니다.
+//  ② 기사가 '최소_조인원'명 이상 모인 무리만 진짜 근무로 봅니다. 진짜 근무마다 '1회차는 보통 몇 시, 2회차는 몇 시'를 구해 둡니다.
+//  ③ 혼자 떨어진 기사(대개 BIS에서 첫 운행이 빠진 기사)는, 남은 운행 시각을 각 근무의 회차 시각과 맞춰 보고
+//     가장 잘 맞는 근무·회차에 넣습니다. (예: 08:26 운행 하나만 남았으면 '오전 2회차' 시각과 맞으므로 오전 2회차)
+// 기사들 = [{id, ts:[그 기사의 운행 시작 시각들(초), 시간순]}] 첫 운행 시각순
+// 수동 = 설정에 넣은 시각(시) 또는 null(자동)
+// 돌려주는 값 = [{이름, 사람:[{id, t:첫 운행 시각, 시작번: 몇 번째 회차부터인지(0 = 1회차부터)}]}]
+var 최소_근무간격_분 = 60;   // 기사들 첫 운행 사이가 이만큼(분) 이상 비면 근무가 바뀐 것으로 봅니다
+var 최소_조인원 = 2;          // 기사가 이보다 적게 모인 무리는 진짜 근무로 보지 않습니다
+function 근무나누기(기사들, 수동) {
+  if (!기사들.length) return [];
+  var 무리 = [];
+  function 사람(p, 시작번) { return { id: p.id, t: p.ts[0], ts: p.ts, 시작번: 시작번 || 0 }; }
+  if (수동 != null && 수동 !== '') {                // 설정에 시각을 넣은 경우: 그 시각 전은 오전, 이후는 오후
+    var 전 = 기사들.filter(function (p) { return p.ts[0] / 3600 < +수동; }), 후 = 기사들.filter(function (p) { return p.ts[0] / 3600 >= +수동; });
+    if (전.length) 무리.push(전.map(function (p) { return 사람(p); }));
+    if (후.length) 무리.push(후.map(function (p) { return 사람(p); }));
+  } else {
+    // ① 첫 운행 시각이 크게 빈 곳에서 자릅니다
+    var 조각 = [[기사들[0]]];
+    for (var i = 1; i < 기사들.length; i++) {
+      if (기사들[i].ts[0] - 기사들[i - 1].ts[0] >= 최소_근무간격_분 * 60) 조각.push([기사들[i]]);
+      else 조각[조각.length - 1].push(기사들[i]);
+    }
+    // ② 사람이 충분한 조각만 진짜 근무
+    var 진짜 = 조각.filter(function (c) { return c.length >= 최소_조인원; });
+    var 외톨이 = [];
+    조각.forEach(function (c) { if (c.length < 최소_조인원) 외톨이 = 외톨이.concat(c); });
+    if (!진짜.length) { 진짜 = [기사들.slice()]; 외톨이 = []; }      // 모두 흩어져 있으면 한 근무로 봅니다
+    무리 = 진짜.map(function (c) { return c.map(function (p) { return 사람(p); }); });
+    // 진짜 근무마다 회차별 보통 시각(가운데 값)
+    var 회차시각 = 진짜.map(function (c) {
+      var 최대 = Math.max.apply(null, c.map(function (p) { return p.ts.length; })), 칸 = [];
+      for (var n = 0; n < 최대; n++) {
+        var 값 = c.filter(function (p) { return p.ts.length > n; }).map(function (p) { return p.ts[n]; });
+        칸.push(값.length ? 중앙값(값) : null);
+      }
+      return 칸;
+    });
+    // ③ 외톨이 기사: 어느 근무의 몇 회차부터로 보면 시각이 가장 잘 맞는지 찾습니다
+    외톨이.forEach(function (p) {
+      var 최선 = { g: 0, o: 0, 차이: Infinity };
+      회차시각.forEach(function (칸, g) {
+        for (var o = 0; o < Math.max(1, 칸.length); o++) {
+          var 합 = 0, 수 = 0;
+          p.ts.forEach(function (t, i) { if (칸[o + i] != null) { 합 += Math.abs(t - 칸[o + i]); 수++; } });
+          if (수 && 합 / 수 < 최선.차이) 최선 = { g: g, o: o, 차이: 합 / 수 };
+        }
+      });
+      무리[최선.g].push(사람(p, 최선.o));
+    });
+    무리.forEach(function (m) { m.sort(function (a, b) { return a.t - b.t; }); });
+  }
+  // 이름 붙이기: 2개면 오전/오후, 3개면 오전/중간/오후, 1개면 시각을 보고 오전 또는 오후
+  var 이름들 = 무리.length === 2 ? ['오전', '오후'] : 무리.length === 3 ? ['오전', '중간', '오후']
+    : 무리.length === 1 ? [무리[0][0].t / 3600 < 12 ? '오전' : '오후'] : 무리.map(function (_, i) { return (i + 1) + '조'; });
+  return 무리.map(function (m, i) { return { 이름: 이름들[i], 사람: m }; });
+}
+
+// ★ 하루치를 분석합니다. 설정 = { 근무나눔(시 또는 null=자동), 첫차, 막차, 일찍, 늦게 }
+function 하루분석(D, 설정) {
+  var trips = D.trips, stops = D.stops, n = trips.length;
+  var 도착 = stops.filter(function (s) { return s.구분 === '도착'; });   // 간격은 '도착' 줄로 잽니다
+  if (도착.length < 3) throw new Error(D.날짜 + ' 정류장 도착 기록이 너무 적습니다.');
+
+  // (1) 운행마다 처음·마지막으로 찍힌 시각, 기점(첫 정류장) 출발 시각
+  var 시작 = [], 종료 = [];
+  trips.forEach(function (_, k) {
+    var a = null, z = null;
+    stops.forEach(function (s) { var v = s.시각[k]; if (v != null) { if (a == null || v < a) a = v; if (z == null || v > z) z = v; } });
+    시작.push(a); 종료.push(z);
+  });
+  var 기점출발 = trips.map(function (_, k) { return stops[0].시각[k] != null ? stops[0].시각[k] : 시작[k]; });
+  var 기점기록 = trips.map(function (_, k) { return stops[0].시각[k] != null; });   // 기점 시각이 실제로 찍혔는지
+
+  // (2) 대표 시각 = 두 번째 도착 정류장 통과 시각 (없으면 처음 찍힌 도착 시각)
+  var 대표 = trips.map(function (_, k) {
+    if (도착[1].시각[k] != null) return 도착[1].시각[k];
+    for (var z = 0; z < 도착.length; z++) if (도착[z].시각[k] != null) return 도착[z].시각[k];
+    return null;
+  });
+
+  // (3) 묶음 정하기 (배차일보 방식): 기사 한 명의 그날 n번째 운행 = n회차, 근무(오전/오후)는 그 기사의 첫 운행 시각으로 정합니다.
+  // [v03] 근무를 나누는 시각을 정해 두지 않고, 그날 기사들의 첫 운행 시각에서 자동으로 찾습니다. (설정에 시각을 넣으면 그 시각으로 나눔)
+  var 묶음 = trips.map(function () { return null; });
+  var 사원별 = {};
+  trips.forEach(function (t, k) { if (시작[k] != null && !ID없음(t.사원)) (사원별[t.사원] = 사원별[t.사원] || []).push(k); });
+  Object.keys(사원별).forEach(function (id) { 사원별[id].sort(function (a, b) { return 시작[a] - 시작[b]; }); });
+  var 기사시각 = Object.keys(사원별).map(function (id) { return { id: id, ts: 사원별[id].map(function (k) { return 시작[k]; }) }; })
+                     .sort(function (a, b) { return a.ts[0] - b.ts[0]; });
+  var 근무 = 근무나누기(기사시각, 설정.근무나눔);     // [{이름, 사람:[{id, t, 시작번}...]}, ...]
+  근무.forEach(function (조, gi) {
+    조.사람.forEach(function (p) {
+      사원별[p.id].forEach(function (k, i) {
+        var 회 = p.시작번 + i + 1;                     // 첫 운행이 빠진 기사는 시작번만큼 뒤 회차부터
+        묶음[k] = { 번호: gi * 100 + 회, 이름: 조.이름 + ' ' + 회 + '회차', 추정: p.시작번 > 0 };
+      });
+    });
+  });
+  var 번호이름 = {}; trips.forEach(function (_, k) { if (묶음[k]) 번호이름[묶음[k].번호] = 묶음[k].이름; });
+  // 기사 ID가 없는 운행은 '대표 시각이 가장 가까운 묶음'에 넣습니다.
+  var 묶음시각 = {};
+  trips.forEach(function (_, k) { if (묶음[k] && 대표[k] != null) (묶음시각[묶음[k].번호] = 묶음시각[묶음[k].번호] || []).push(대표[k]); });
+  var 중심 = {}; Object.keys(묶음시각).forEach(function (g) { 중심[g] = 중앙값(묶음시각[g]); });
+  trips.forEach(function (_, k) {
+    if (묶음[k]) return;
+    var best = null, bd = 1e12;
+    Object.keys(중심).forEach(function (g) { var d = Math.abs(중심[g] - (대표[k] || 0)); if (d < bd) { bd = d; best = +g; } });
+    묶음[k] = best == null ? { 번호: 999, 이름: '묶음 모름' } : { 번호: best, 이름: 번호이름[best] };
+  });
+
+  // (4) 묶음별 기준(평균 배차간격, 분). 대차처럼 시각이 크게 벗어난 차는 빼고 구합니다.
+  var 기준 = {};
+  Object.keys(중심).forEach(function (g) {
+    var ks = [];
+    trips.forEach(function (_, k) { if (묶음[k].번호 === +g && 대표[k] != null && Math.abs(대표[k] - 중심[g]) <= 기준제외_초) ks.push(k); });
+    ks.sort(function (a, b) { return 대표[a] - 대표[b]; });
+    var gp = [];
+    for (var i = 0; i + 1 < ks.length; i++) gp.push((대표[ks[i + 1]] - 대표[ks[i]]) / 60);
+    if (gp.length) 기준[g] = 평균(gp);
+  });
+  var 기준묶음들 = Object.keys(기준);
+  if (!기준묶음들.length) throw new Error(D.날짜 + ' 평균 배차간격을 구하지 못했습니다.');
+  // 기준이 없는 묶음(차 1대뿐)이거나 시각이 크게 벗어나면, 시각이 가장 가까운 묶음의 기준을 빌려 씁니다.
+  function 기준고르기(k, 시각) {
+    var g = 묶음[k].번호;
+    if (기준[g] != null && Math.abs(중심[g] - 시각) <= 기준제외_초) return 기준[g];
+    var best = null, bd = 1e12;
+    기준묶음들.forEach(function (x) { var d = Math.abs(중심[x] - 시각); if (d < bd) { bd = d; best = x; } });
+    return 기준[best];
+  }
+
+  // (5) 정류장마다 지나간 순서대로 세워서, 각 차의 앞앞차·앞차·뒤차·뒤뒤차와 앞차와의 간격을 적어 둡니다.
+  //     칸[k][si] = k번 운행이 si번째 도착 정류장에서 어땠는지
+  var 칸 = trips.map(function () { return []; });
+  도착.forEach(function (s, si) {
+    var 순 = [];
+    s.시각.forEach(function (v, k) { if (v != null) 순.push([v, k]); });
+    순.sort(function (a, b) { return a[0] - b[0]; });
+    순.forEach(function (p, i) {
+      var k = p[1], f = i > 0 ? 순[i - 1][1] : null;
+      var 기 = 기준고르기(k, p[0]);
+      var 간격 = f == null ? null : (p[0] - 순[i - 1][0]) / 60;
+      칸[k][si] = {
+        통과: p[0], 기준: 기,
+        앞: f, 앞앞: i > 1 ? 순[i - 2][1] : null,
+        뒤: i + 1 < 순.length ? 순[i + 1][1] : null, 뒤뒤: i + 2 < 순.length ? 순[i + 2][1] : null,
+        간격: 간격, 종류: 종류판정(간격, 기),
+        경계: f != null && 묶음[f].번호 !== 묶음[k].번호      // 앞차가 다른 묶음 차 → 휴식·출발 조정이 섞여 판정에서 뺌
+      };
+    });
+  });
+
+  // (6) 운행마다 출발 간격·종점 간격·문제 정류장·원인을 정리합니다.
+  var 운행 = trips.map(function (t, k) {
+    var row = 칸[k], 출 = null, 끝 = null, si;
+    for (si = 1; si < 도착.length; si++) if (row[si] && row[si].간격 != null) { 출 = si; break; }   // 출발 쪽: 두 번째 정류장부터
+    if (출 == null && row[0] && row[0].간격 != null) 출 = 0;
+    for (si = 도착.length - 1; si >= 0; si--) if (row[si] && row[si].간격 != null) { 끝 = si; break; }
+    var 밀곳 = [], 지곳 = [], 잰곳 = 0;
+    row.forEach(function (c, i) {
+      if (!c || c.간격 == null || c.경계) return;
+      잰곳++;
+      if (c.종류 === '밀착') 밀곳.push(i); else if (c.종류 === '지연') 지곳.push(i);
+    });
+    var 상태 = '';
+    if (밀곳.length >= 최소_위반곳 || 지곳.length >= 최소_위반곳) 상태 = 밀곳.length >= 지곳.length ? '밀착' : '지연';
+    var 원인 = '', 연쇄수 = 0, 곳 = 상태 === '밀착' ? 밀곳 : 지곳;
+    if (상태) {
+      var 출종류 = 출 != null ? row[출].종류 : '';
+      // 앞차 연쇄 세기: 내가 밀착인 곳에서 앞차는 그 앞차와 '지연'이었나 (지연이면 반대로)
+      곳.forEach(function (i) {
+        var c = row[i], fc = c.앞 != null ? 칸[c.앞][i] : null;
+        if (fc && fc.간격 != null && fc.종류 === (상태 === '밀착' ? '지연' : '밀착')) 연쇄수++;
+      });
+      if (출종류 === 상태) 원인 = '출발부터';
+      else if (연쇄수 >= 곳.length * 연쇄_비율) 원인 = '앞차 연쇄';
+      else 원인 = '본인 운행';
+    }
+    return {
+      k: k, 차량: t.차량, 사원: t.사원, 묶음: 묶음[k].이름, 묶음번호: 묶음[k].번호,
+      출발: 기점출발[k], 대표: 대표[k], 기준: 대표[k] != null ? 기준고르기(k, 대표[k]) : null,
+      출발간격: 출 != null ? row[출].간격 : null, 출발곳: 출, 출발경계: 출 != null ? row[출].경계 : false,
+      종점간격: 끝 != null ? row[끝].간격 : null, 종점곳: 끝,
+      변화: (출 != null && 끝 != null && 출 !== 끝) ? row[끝].간격 - row[출].간격 : null,
+      밀착곳: 밀곳.length, 지연곳: 지곳.length, 잰곳: 잰곳, 상태: 상태, 원인: 원인, 연쇄수: 연쇄수, 문제곳: 곳
+    };
+  });
+
+  // (7) 첫차·막차: 그날 기점을 가장 먼저 / 가장 늦게 출발한 운행
+  var 첫막 = [];
+  var 순서 = trips.map(function (_, k) { return k; }).filter(function (k) { return 기점출발[k] != null; })
+                  .sort(function (a, b) { return 기점출발[a] - 기점출발[b]; });
+  if (순서.length) {
+    [['첫차', 순서[0], 설정.첫차], ['막차', 순서[순서.length - 1], 설정.막차]].forEach(function (x) {
+      var 구분 = x[0], k = x[1], 계획 = 초로(x[2]);
+      var o = { 날짜: D.날짜, 구분: 구분, k: k, 차량: trips[k].차량, 사원: trips[k].사원, 실제: 기점출발[k], 기점기록: 기점기록[k], 계획: 계획, 차이: null, 판정: '계획 미입력' };
+      if (계획 != null) {
+        if (구분 === '막차' && 초로(설정.첫차) != null && 계획 < 초로(설정.첫차)) 계획 += 86400;   // 막차가 자정 넘어(00:10 등)
+        o.계획 = 계획; o.차이 = (기점출발[k] - 계획) / 60;   // + 늦게, - 일찍 (분)
+        if (Math.abs(o.차이) > 기록확인_분) o.판정 = '기록 확인';
+        else if (o.차이 < -설정.일찍) o.판정 = '일찍 출발';
+        else if (o.차이 > 설정.늦게) o.판정 = '늦게 출발';
+        else o.판정 = '정상';
+      }
+      첫막.push(o);
+    });
+  }
+  return { 날짜: D.날짜, 노선: D.노선, trips: trips, 정류장: 도착.map(function (s) { return s.이름; }), 칸: 칸, 운행: 운행, 첫막: 첫막,
+           // [v03] 그날 근무를 어떻게 나눴는지 (화면에서 확인용)
+           근무: 근무.map(function (g) { return { 이름: g.이름, 수: g.사람.length, 처음: g.사람[0].t, 끝: g.사람[g.사람.length - 1].t }; }),
+           자동: 설정.근무나눔 == null || 설정.근무나눔 === '' };
+}
+
+// 기사별로 모읍니다. 날들 = 하루분석 결과 목록
+function 기사모으기(날들) {
+  var 맵 = {};
+  function 칸얻기(id) { return 맵[id] || (맵[id] = { 사원: id, 운행: 0, 첫막위반: 0, 본인밀착: 0, 본인지연: 0, 연쇄: 0, 출발부터: 0 }); }
+  날들.forEach(function (d) {
+    d.운행.forEach(function (r) {
+      var x = 칸얻기(ID없음(r.사원) ? '(ID 없음)' : r.사원);
+      x.운행++;
+      if (r.원인 === '본인 운행') { if (r.상태 === '밀착') x.본인밀착++; else x.본인지연++; }
+      else if (r.원인 === '앞차 연쇄') x.연쇄++;
+      else if (r.원인 === '출발부터') x.출발부터++;
+    });
+    d.첫막.forEach(function (f) {
+      if (f.판정 === '일찍 출발' || f.판정 === '늦게 출발') 칸얻기(ID없음(f.사원) ? '(ID 없음)' : f.사원).첫막위반++;
+    });
+  });
+  return Object.keys(맵).map(function (id) { return 맵[id]; }).sort(function (a, b) {
+    return (b.첫막위반 + b.본인밀착 + b.본인지연) - (a.첫막위반 + a.본인밀착 + a.본인지연) || b.연쇄 - a.연쇄;
+  });
+}
+
+// ---------------------------------------------------------------------
+// [v02] 통계 계산
+// 쉬운 설명:
+//  · 저녁이나 주말처럼 원래 간격이 잘 흐트러지는 시간대가 있습니다. 그런 운행을 많이 맡은 기사는 문제 건수가 많을 수밖에 없습니다.
+//  · 그래서 '묶음(오전 1회차 등) × 평일/주말' 칸마다 노선 전체의 문제 비율을 구하고,
+//    그 기사가 탄 운행마다 그 비율을 더해 '평균적인 기사가 똑같은 운행을 탔다면 나왔을 건수' = 기대 건수(E)를 만듭니다.
+//  · 실제 건수(O)를 기대 건수(E)와 비교합니다. O/E가 1이면 평균, 2면 평균의 두 배입니다.
+//  · 운행 수가 적으면 우연히 많이 나올 수 있으므로, '평균 기사라도 우연히 O건 이상 나올 확률'을 포아송 분포로 계산합니다.
+//    이 확률이 아주 작을 때만 '많다'고 봅니다. (병원끼리 성적을 비교할 때 쓰는 '깔때기 그림' 방법, Spiegelhalter 2005)
+// ---------------------------------------------------------------------
+// 포아송 분포: 평균이 m인 일이 0~k번 일어날 확률의 합
+function 포아송누적(k, m) {
+  if (k < 0) return 0;
+  var 항 = Math.exp(-m), 합 = 항;                // 0번 일어날 확률
+  for (var i = 1; i <= k; i++) { 항 *= m / i; 합 += 항; }
+  return Math.min(1, 합);
+}
+// 평균 m일 때 '이 숫자 이하일 확률이 p 이상'이 되는 가장 작은 숫자 (깔때기 선을 그릴 때 씀)
+function 포아송분위(p, m) {
+  if (m <= 0) return 0;
+  var q = 0, 항 = Math.exp(-m), 합 = 항;
+  while (합 < p && q < 10000) { q++; 항 *= m / q; 합 += 항; }
+  return q;
+}
+function 주말인가(날짜) { var y = 요일(날짜); return y === '토' || y === '일'; }
+
+// 날들 → { 기사: {ID: {운행, O, E, 비, 우연, 판정}}, 전체: {운행, 문제, 비율} }
+function 통계계산(날들) {
+  var 칸수 = {}, 칸문제 = {}, 전체운행 = 0, 전체문제 = 0;
+  function 칸이름(d, r) { return r.묶음 + '|' + (주말인가(d.날짜) ? '주말' : '평일'); }
+  // (1) 칸(묶음 × 평일/주말)마다 노선 전체의 '본인 운행 문제' 비율
+  날들.forEach(function (d) {
+    d.운행.forEach(function (r) {
+      if (r.잰곳 < 최소_위반곳) return;            // 간격을 거의 못 잰 운행(기록 누락)은 통계에서 뺍니다
+      var c = 칸이름(d, r), 문제 = r.원인 === '본인 운행' ? 1 : 0;
+      칸수[c] = (칸수[c] || 0) + 1; 칸문제[c] = (칸문제[c] || 0) + 문제;
+      전체운행++; 전체문제 += 문제;
+    });
+  });
+  // (2) 기사마다 실제 건수(O)와 기대 건수(E)
+  var 기사 = {};
+  날들.forEach(function (d) {
+    d.운행.forEach(function (r) {
+      if (r.잰곳 < 최소_위반곳 || ID없음(r.사원)) return;   // ID 없는 운행은 개인 비교에서 뺍니다
+      var c = 칸이름(d, r), x = 기사[r.사원] || (기사[r.사원] = { 운행: 0, O: 0, E: 0 });
+      x.운행++;
+      if (r.원인 === '본인 운행') x.O++;
+      x.E += 칸문제[c] / 칸수[c];               // 이 운행에서 평균적으로 기대되는 문제 건수(0~1)
+    });
+  });
+  // (3) 판정
+  Object.keys(기사).forEach(function (id) {
+    var x = 기사[id];
+    x.비 = x.E > 0 ? x.O / x.E : null;
+    x.우연 = 1 - 포아송누적(x.O - 1, x.E);       // 평균 기사라도 우연히 O건 '이상' 나올 확률
+    x.적음 = 포아송누적(x.O, x.E);               // 우연히 O건 '이하'로 나올 확률 (적은 쪽 판정용)
+    if (x.E < 최소_기대) x.판정 = '자료 적음';
+    else if (x.우연 < 확실_확률) x.판정 = '확실히 많음';
+    else if (x.우연 < 주의_확률) x.판정 = '많은 편';
+    else if (x.적음 < 주의_확률) x.판정 = '적은 편';
+    else x.판정 = '우연 범위';
+  });
+  return { 기사: 기사, 전체: { 운행: 전체운행, 문제: 전체문제, 비율: 전체운행 ? 전체문제 / 전체운행 : 0 } };
+}
+
+// =====================================================================
+// [화면에 보여 주는 부분]
+// =====================================================================
+var $ = function (id) { return document.getElementById(id); };
+var 원본날 = {};          // '노선|날짜' → 하루해석 결과 (여러 파일을 올려도 같은 날은 하나만)
+var 분석 = {};            // 노선 → { 날들: [...], 기사: [...] }
+var 지금노선 = '', 선택 = { 사원: '', 날짜: '', k: -1, 모두: false };
+var 이름맵 = {};
+var 설정_열쇠 = 'bis_간결설정_v1', 이름표_열쇠 = 'bis_이름표_v1';   // 이름표 열쇠는 기존 점검기와 같아서 같은 주소에서 열면 함께 씁니다
+
+// 글자를 화면에 안전하게 넣기 (이름에 < > 같은 글자가 있어도 깨지지 않게)
+function 글(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function 저장읽기(열쇠) { try { return JSON.parse(localStorage.getItem(열쇠)); } catch (e) { return null; } }
+function 저장쓰기(열쇠, 값) { try { localStorage.setItem(열쇠, JSON.stringify(값)); return true; } catch (e) { return false; } }
+function 기사이름(id) { return ID없음(id) || id === '(ID 없음)' ? '⚠ ID 미입력' : (이름맵[id] || '(이름표 없음)'); }
+
+// 노선 설정 읽기/쓰기
+function 설정얻기(노선) {
+  var 전체 = 저장읽기(설정_열쇠) || {}, 공통 = 전체.공통 || {}, 노 = (전체.노선 || {})[노선] || {};
+  // [v03] 근무나눔: 비어 있으면(null) 자동. 예전 버전에서 저장한 '오전기준'은 쓰지 않습니다(자동이 기본).
+  return { 근무나눔: 노.근무나눔 != null && 노.근무나눔 !== '' ? 노.근무나눔 : null, 첫차: 노.첫차 || '', 막차: 노.막차 || '',
+           일찍: 공통.일찍 != null ? 공통.일찍 : 기본설정.일찍, 늦게: 공통.늦게 != null ? 공통.늦게 : 기본설정.늦게 };
+}
+function 설정저장() {
+  var 전체 = 저장읽기(설정_열쇠) || {};
+  전체.노선 = 전체.노선 || {};
+  var 나눔 = $('ampm').value.trim();                 // 비워 두면 자동
+  전체.노선[지금노선] = { 첫차: $('first').value.trim(), 막차: $('last').value.trim(), 근무나눔: 나눔 === '' ? null : +나눔 };
+  전체.공통 = { 일찍: +$('early').value, 늦게: +$('late').value };
+  return 저장쓰기(설정_열쇠, 전체);
+}
+function 설정칸채우기() {
+  var s = 설정얻기(지금노선);
+  $('first').value = s.첫차; $('last').value = s.막차; $('ampm').value = s.근무나눔 == null ? '' : s.근무나눔;
+  $('early').value = s.일찍; $('late').value = s.늦게;
+}
+
+// 올린 날들을 노선별로 다시 계산합니다.
+function 전체계산() {
+  분석 = {};
+  var 오류 = [];
+  Object.keys(원본날).sort().forEach(function (key) {
+    var D = 원본날[key];
+    try {
+      var r = 하루분석(D, 설정얻기(D.노선));
+      (분석[D.노선] = 분석[D.노선] || { 날들: [] }).날들.push(r);
+    } catch (e) { 오류.push(e.message); }
+  });
+  Object.keys(분석).forEach(function (노) { 분석[노].기사 = 기사모으기(분석[노].날들); 분석[노].통계 = 통계계산(분석[노].날들); });
+  var 노선들 = Object.keys(분석).sort();
+  if (!노선들.length) { $('msg').textContent = '분석할 수 있는 날이 없습니다. ' + 오류.join(' / '); return; }
+  if (노선들.indexOf(지금노선) < 0) 지금노선 = 노선들[0];
+  $('routesel').innerHTML = 노선들.map(function (n) { return '<option' + (n === 지금노선 ? ' selected' : '') + '>' + 글(n) + '</option>'; }).join('');
+  $('loaded').textContent = '올린 자료: ' + 노선들.map(function (n) {
+    var d = 분석[n].날들; return n + ' ' + d.length + '일(' + 날짜꼴(d[0].날짜) + '~' + 날짜꼴(d[d.length - 1].날짜) + ')';
+  }).join(' · ') + (오류.length ? ' · 못 읽은 날: ' + 오류.join(' / ') : '');
+  $('setpanel').hidden = false;
+  설정칸채우기();
+  요약그리기();
+}
+
+// ② 요약 화면
+function 요약그리기() {
+  var A = 분석[지금노선]; if (!A) return;
+  $('sumpanel').hidden = false;                 // 결과가 생겼으니 ② 칸을 보여 줍니다
+  var 날 = A.날들, 운행 = [], 첫막 = [];
+  날.forEach(function (d) { 운행 = 운행.concat(d.운행); 첫막 = 첫막.concat(d.첫막); });
+  var 첫막위반 = 첫막.filter(function (f) { return f.판정 === '일찍 출발' || f.판정 === '늦게 출발'; }).length;
+  var 첫막확인 = 첫막.filter(function (f) { return f.판정 === '기록 확인'; }).length;
+  var 미입력 = 첫막.some(function (f) { return f.판정 === '계획 미입력'; });
+  function 센다(원인, 상태) { return 운행.filter(function (r) { return r.원인 === 원인 && (!상태 || r.상태 === 상태); }).length; }
+  $('sumtitle').textContent = 지금노선 + ' · ' + 날짜꼴(날[0].날짜) + ' ~ ' + 날짜꼴(날[날.length - 1].날짜) + ' (' + 날.length + '일)';
+  function 카드(값, 이름, 종류) { return '<div class="card ' + (종류 || '') + '"><b>' + 값 + '</b><span>' + 이름 + '</span></div>'; }
+  $('cards').innerHTML =
+    카드(운행.length + '회', '전체 운행') +
+    카드(미입력 ? '-' : 첫막위반 + '건', 미입력 ? '첫차·막차 (계획 시각을 넣어 주세요)' : '첫차·막차 출발 위반', 미입력 ? '' : (첫막위반 ? 'bad' : 'good')) +
+    카드(센다('본인 운행', '밀착') + '회', '본인 운행 밀착', 센다('본인 운행', '밀착') ? 'bad' : 'good') +
+    카드(센다('본인 운행', '지연') + '회', '본인 운행 지연', 센다('본인 운행', '지연') ? 'warn' : 'good') +
+    카드(센다('앞차 연쇄') + '회', '앞차 연쇄 (기사 탓 아님)') +
+    카드(센다('출발부터') + '회', '출발부터 (배차·차고지 확인)') +
+    (첫막확인 ? 카드(첫막확인 + '건', '첫차·막차 기록 확인 필요', 'warn') : '');
+
+  // 첫차·막차 표
+  var 위반만 = $('fl_onlybad').checked;
+  var 줄 = 첫막.filter(function (f) { return !위반만 || (f.판정 !== '정상' && f.판정 !== '계획 미입력'); }).map(function (f) {
+    var cls = f.판정 === '정상' ? 'ok' : (f.판정 === '기록 확인' || f.판정 === '계획 미입력' ? 'gray' : 'mil');
+    return '<tr><td>' + 날짜꼴(f.날짜) + '</td><td>' + f.구분 + '</td><td>' + 시분(f.계획) + '</td><td>' + 시분초(f.실제) + (f.기점기록 ? '' : ' <span class="note">(기점 기록 없음·첫 기록 시각)</span>') +
+      '</td><td class="r">' + (f.차이 == null ? '' : (f.차이 > 0 ? '+' : '') + 분초(f.차이)) + '</td><td>' + 차번(f.차량) + '</td><td>' + 글(기사이름(f.사원)) + '</td><td>' + 글(ID없음(f.사원) ? '' : f.사원) +
+      '</td><td><span class="tag ' + cls + '">' + f.판정 + '</span></td></tr>';
+  });
+  $('fltable').innerHTML = '<tr><th>날짜</th><th>구분</th><th>계획</th><th>실제 출발</th><th>차이</th><th>차량</th><th>기사</th><th>ID</th><th>판정</th></tr>' +
+    (줄.length ? 줄.join('') : '<tr><td colspan="9">' + (미입력 ? '위 노선 설정에 첫차·막차 계획 시각을 넣고 저장하세요.' : '위반이 없습니다.') + '</td></tr>');
+
+  // [v03] 날짜별로 근무를 어떻게 나눴는지 보여 줍니다. (배차일보와 맞는지 확인용)
+  var 열림 = $('shiftinfo').open;
+  $('shiftinfo').innerHTML = '<summary style="cursor:pointer"><b>근무 나눈 결과 확인</b> <span class="note">(' + (날[0].자동 ? '날마다 자동' : '설정한 시각으로') + ' · 배차일보와 다르면 알려 주세요)</span></summary>' +
+    '<div class="scroll" style="max-height:35vh"><table><tr><th>날짜</th><th>근무별 기사 수와 첫 운행 시각 범위</th></tr>' +
+    날.map(function (d) {
+      return '<tr><td>' + 날짜꼴(d.날짜) + '</td><td>' + d.근무.map(function (g) { return '<b>' + g.이름 + '</b> ' + g.수 + '명 (' + 시분(g.처음) + '~' + 시분(g.끝) + ')'; }).join(' &nbsp;|&nbsp; ') + '</td></tr>';
+    }).join('') + '</table></div>';
+  $('shiftinfo').open = 열림;
+
+  기사표그리기();
+  통계그리기();
+}
+
+// [v02] 통계 판정 글자에 색을 입힙니다
+function 판정태그(판정) {
+  var cls = { '확실히 많음': 'mil', '많은 편': 'ji', '적은 편': 'ok', '우연 범위': 'gray', '자료 적음': 'gray' }[판정] || 'gray';
+  return '<span class="tag ' + cls + '">' + 판정 + '</span>';
+}
+// 확률을 사람이 읽기 쉬운 글자로 (0.0004 → '0.04%')
+function 확률글자(p) { return p < 0.001 ? '0.1% 미만' : (Math.round(p * 1000) / 10) + '%'; }
+
+// [v02] 통계 칸: 깔때기 그림 + 표
+function 통계그리기() {
+  var A = 분석[지금노선]; if (!A || !A.통계) return;
+  var S = A.통계, ids = Object.keys(S.기사);
+  $('statpanel').hidden = false;
+  $('statnote').innerHTML = '노선 전체: 운행 ' + S.전체.운행 + '회 중 본인 운행 문제 ' + S.전체.문제 + '회 (' + Math.round(S.전체.비율 * 1000) / 10 + '%). ' +
+    (S.전체.문제 < 10 ? '<b>전체 문제 건수가 10건 미만이라 통계 판정이 불안정합니다. 한 달 치를 올리시면 더 믿을 만해집니다.</b> ' : '') +
+    '기사 40명쯤을 95% 선으로 보면 아무 문제 없어도 1~2명은 우연히 선 밖으로 나갈 수 있습니다. 상담 대상은 99.8% 선(빨강) 밖을 먼저 보세요.';
+  // 표: 우연 확률이 작은 순
+  var 줄 = ids.sort(function (a, b) { return S.기사[a].우연 - S.기사[b].우연; }).map(function (id) {
+    var x = S.기사[id];
+    return '<tr><td><button class="link" type="button" data-drv="' + 글(id) + '">' + 글(기사이름(id)) + '</button></td><td>' + 글(id) + '</td><td class="c">' + x.운행 + '</td><td class="c">' + x.O +
+      '</td><td class="c">' + 소수1(x.E) + '</td><td class="c">' + (x.비 == null ? '-' : 소수1(x.비)) + '</td><td class="c">' + (x.O ? 확률글자(x.우연) : '-') + '</td><td>' + 판정태그(x.판정) + '</td></tr>';
+  });
+  $('stattable').innerHTML = '<tr><th>기사</th><th>ID</th><th class="c">운행</th><th class="c">실제 건수(O)</th><th class="c">기대 건수(E)</th><th class="c">O/E (1 = 평균)</th><th class="c">평균 기사라도 우연히 이만큼 나올 확률</th><th>통계 판정</th></tr>' + 줄.join('');
+  깔때기그리기();
+}
+
+// [v02] 깔때기 그림 (가로 = 기대 건수, 세로 = O/E). 화면 폭에 맞춰 다시 그립니다.
+function 깔때기그리기() {
+  var A = 분석[지금노선], box = $('funnel'); if (!A || !A.통계 || $('statpanel').hidden) return;
+  var S = A.통계, ids = Object.keys(S.기사).filter(function (id) { return S.기사[id].E > 0; });
+  var W = box.clientWidth || 640, H = box.clientHeight || 340, L = 46, R = 14, T = 12, B = 40;
+  if (!ids.length) { box.innerHTML = '<p class="note">그릴 자료가 없습니다.</p>'; return; }
+  var maxE = Math.max.apply(null, ids.map(function (id) { return S.기사[id].E; })) * 1.1;
+  var maxY = Math.max(2.5, Math.min(6, Math.max.apply(null, ids.map(function (id) { return S.기사[id].비 || 0; })) * 1.1));
+  function X(e) { return L + e / maxE * (W - L - R); }
+  function Y(v) { return T + (1 - Math.min(v, maxY) / maxY) * (H - T - B); }
+  // 깔때기 선: 기대 건수 e마다 '우연 범위의 끝'을 O/E로 바꿔 이은 선
+  // 건수는 0,1,2...로 딱 떨어져서 선이 톱니 모양이 됩니다. 원 논문(Spiegelhalter 2005) 방식대로 계단 사이를 이어 매끄럽게 만듭니다.
+  function 한계(p, e) {
+    var r = 포아송분위(p, e), Fr = 포아송누적(r, e), Fr1 = 포아송누적(r - 1, e);
+    var a = Fr - Fr1 > 0 ? (Fr - p) / (Fr - Fr1) : 0;
+    return Math.max(0, r - a) / e;
+  }
+  function 선(p, 색, 굵기) {
+    var pts = [];
+    for (var i = 1; i <= 80; i++) { var e = Math.max(0.3, maxE * i / 80); pts.push(X(e).toFixed(1) + ',' + Y(한계(p, e)).toFixed(1)); }
+    return '<polyline fill="none" stroke="' + 색 + '" stroke-width="' + 굵기 + '" stroke-dasharray="5 4" points="' + pts.join(' ') + '"/>';
+  }
+  var 점 = ids.map(function (id) {
+    var x = S.기사[id], 색 = x.판정 === '확실히 많음' ? 'var(--red)' : (x.판정 === '많은 편' ? 'var(--amb)' : 'var(--muted)');
+    var 큰 = x.판정 === '확실히 많음' || x.판정 === '많은 편';
+    return '<g><title>' + 글(기사이름(id)) + ' (' + 글(id) + ') 실제 ' + x.O + '건 / 기대 ' + 소수1(x.E) + '건 → ' + x.판정 + '</title>' +
+      '<circle cx="' + X(x.E).toFixed(1) + '" cy="' + Y(x.비).toFixed(1) + '" r="' + (큰 ? 6 : 4) + '" fill="' + 색 + '" fill-opacity="0.85"/>' +
+      (큰 && W > 520 ? '<text x="' + (X(x.E) + 8).toFixed(1) + '" y="' + (Y(x.비) + 4).toFixed(1) + '" font-size="12" fill="' + 색 + '">' + 글(기사이름(id) === '(이름표 없음)' ? id : 기사이름(id)) + '</text>' : '') + '</g>';
+  }).join('');
+  var 눈금 = '';
+  for (var v = 0; v <= maxY; v += (maxY > 4 ? 1 : 0.5)) 눈금 += '<text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" font-size="11" text-anchor="end" fill="var(--muted)">' + v + '</text>';
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="기사별 실제/기대 비율 깔때기 그림">' +
+    '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="var(--fg)" stroke-width="1"/>' +
+    '<text x="' + (W - R) + '" y="' + (Y(1) - 5) + '" font-size="11" text-anchor="end" fill="var(--fg)">평균(1)</text>' +
+    선(0.975, 'var(--amb)', 1.5) + 선(0.999, 'var(--red)', 1.5) + 선(0.025, 'var(--amb)', 1) + 눈금 + 점 +
+    '<text x="' + ((L + W - R) / 2) + '" y="' + (H - 8) + '" font-size="12" text-anchor="middle" fill="var(--muted)">기대 건수 (오른쪽일수록 운행이 많아 판단이 확실함)</text>' +
+    '<text x="12" y="' + ((T + H - B) / 2) + '" font-size="12" text-anchor="middle" fill="var(--muted)" transform="rotate(-90 12 ' + ((T + H - B) / 2) + ')">실제 ÷ 기대</text></svg>';
+}
+// 화면 폭이 바뀌면 깔때기를 다시 그립니다
+if (window.ResizeObserver) { var 깔때기관찰 = new ResizeObserver(function () { 깔때기그리기(); }); 깔때기관찰.observe($('funnel')); }
+
+function 기사표그리기() {
+  var A = 분석[지금노선]; if (!A) return;
+  var q = $('search').value.trim();
+  var 줄 = A.기사.filter(function (x) { return !q || (기사이름(x.사원) + ' ' + x.사원).indexOf(q) >= 0; }).map(function (x) {
+    var 없음 = x.사원 === '(ID 없음)';
+    var 굵게 = function (v, cls) { return v ? '<span class="tag ' + cls + '">' + v + '</span>' : '0'; };
+    return '<tr' + (x.사원 === 선택.사원 ? ' class="sel"' : '') + '><td><button class="link" type="button" data-drv="' + 글(x.사원) + '">' + 글(기사이름(x.사원)) + '</button>' + (없음 ? ' <span class="note">개인 평가 제외</span>' : '') +
+      '</td><td>' + (없음 ? '' : 글(x.사원)) + '</td><td class="c">' + x.운행 + '</td><td class="c">' + 굵게(x.첫막위반, 'mil') + '</td><td class="c">' + 굵게(x.본인밀착, 'mil') +
+      '</td><td class="c">' + 굵게(x.본인지연, 'ji') + '</td><td class="c">' + x.연쇄 + '</td><td class="c">' + x.출발부터 +
+      '</td><td>' + (A.통계 && A.통계.기사[x.사원] ? 판정태그(A.통계.기사[x.사원].판정) : '') + '</td></tr>';   // [v02] 통계 판정
+  });
+  $('drvtable').innerHTML = '<tr><th>기사</th><th>ID</th><th class="c">운행</th><th class="c">첫차·막차 위반</th><th class="c">본인 운행 밀착</th><th class="c">본인 운행 지연</th><th class="c">앞차 연쇄</th><th class="c">출발부터</th><th>통계 판정</th></tr>' + 줄.join('');
+}
+
+// ③ 기사 한 명의 근거
+function 기사그리기() {
+  var A = 분석[지금노선], id = 선택.사원; if (!A || !id) return;
+  var 같은 = function (s) { return id === '(ID 없음)' ? ID없음(s) : s === id; };
+  var 줄 = [], 첫막줄 = [];
+  A.날들.forEach(function (d) {
+    d.운행.forEach(function (r) {
+      if (!같은(r.사원)) return;
+      if (!선택.모두 && !r.상태) return;
+      var 선택됨 = 선택.날짜 === d.날짜 && 선택.k === r.k;
+      var 원인태그 = !r.상태 ? '<span class="tag ok">이상 없음</span>' :
+        '<span class="tag ' + (r.원인 === '본인 운행' ? (r.상태 === '밀착' ? 'mil' : 'ji') : 'gray') + '">' + r.상태 + ' · ' + r.원인 + '</span>';
+      줄.push('<tr' + (선택됨 ? ' class="sel"' : '') + '><td>' + 날짜꼴(d.날짜) + '</td><td>' + r.묶음 + '</td><td>' + 시분(r.출발) + '</td><td>' + 차번(r.차량) +
+        '</td><td class="r">' + (r.기준 == null ? '' : 소수1(r.기준) + '분') + '</td><td class="r">' + 분초(r.출발간격) + (r.출발경계 ? '*' : '') + '</td><td class="r">' + 분초(r.종점간격) +
+        '</td><td class="r">' + (r.변화 == null ? '' : (r.변화 > 0 ? '+' : '') + 분초(r.변화)) + '</td><td class="c">' + r.밀착곳 + ' / ' + r.지연곳 + ' / ' + r.잰곳 + '</td><td>' + 원인태그 +
+        '</td><td><button class="ghost" type="button" data-trip="' + d.날짜 + '|' + r.k + '">5대 보기</button></td></tr>');
+    });
+    d.첫막.forEach(function (f) {
+      if (!같은(f.사원) || f.판정 === '계획 미입력') return;
+      첫막줄.push('<li>' + 날짜꼴(f.날짜) + ' ' + f.구분 + ' — 계획 ' + 시분(f.계획) + ', 실제 ' + 시분초(f.실제) + ' (' + (f.차이 > 0 ? '+' : '') + 분초(f.차이) + ') → <b>' + f.판정 + '</b></li>');
+    });
+  });
+  $('drvpanel').innerHTML =
+    '<h2><span class="step">3</span>' + 글(기사이름(id)) + (id === '(ID 없음)' ? '' : ' (' + 글(id) + ')') + ' 근거</h2>' +
+    (첫막줄.length ? '<h3>첫차·막차</h3><ul>' + 첫막줄.join('') + '</ul>' : '') +
+    '<h3>운행별 앞차와 간격</h3>' +
+    '<p class="note"><b>출발 간격</b> = 두 번째 정류장에서 앞차와 간격, <b>종점 간격</b> = 마지막 정류장에서 앞차와 간격, <b>운행 중 변화</b> = 종점 − 출발 (− 면 좁힘, + 면 벌림). ' +
+    '밀/지/잰 = 밀착 정류장 / 지연 정류장 / 간격을 잰 정류장 수. *는 앞차가 다른 묶음 차라 판정에서 뺀 간격입니다.</p>' +
+    '<div class="row"><label><input type="checkbox" id="showall"' + (선택.모두 ? ' checked' : '') + '> 이상 없는 운행도 모두 보기</label></div>' +
+    '<div class="scroll" style="max-height:45vh"><table><tr><th>날짜</th><th>묶음</th><th>기점 출발</th><th>차량</th><th class="r">기준 간격</th><th class="r">출발 간격</th><th class="r">종점 간격</th><th class="r">운행 중 변화</th><th class="c">밀/지/잰</th><th>판정</th><th></th></tr>' +
+    (줄.length ? 줄.join('') : '<tr><td colspan="11">문제 운행이 없습니다. 위 칸을 체크하면 모든 운행이 보입니다.</td></tr>') + '</table></div>';
+  $('drvpanel').hidden = false;
+}
+
+// 운행 하나의 해석 문장 (쉬운 말)
+function 해석문장(d, r) {
+  if (!r.상태) return '이 운행은 앞차와 간격이 기준 안에서 유지되었습니다.';
+  var 말 = r.상태 === '밀착' ? '좁혀져' : '벌어져';
+  if (r.원인 === '출발부터') return '두 번째 정류장에서 이미 앞차와 ' + 분초(r.출발간격) + '(기준 ' + 소수1(r.기준) + '분)로 ' + r.상태 + ' 상태였습니다. 운행 중 기사가 만든 문제라기보다 출발 간격 문제이니, 배차·차고지 출발 조정 여부를 먼저 확인하세요.';
+  if (r.원인 === '앞차 연쇄') return r.상태 + ' 정류장 ' + r.문제곳.length + '곳 중 ' + r.연쇄수 + '곳에서 앞차가 먼저 그 앞차(앞앞차)와 ' + (r.상태 === '밀착' ? '크게 벌어져(늦어져)' : '바짝 붙어(빨리 가서)') + ' 있었습니다. 앞차 쪽에서 시작된 연쇄로 보입니다.';
+  return '출발 때 앞차와 ' + 분초(r.출발간격) + '이었는데 운행 중 간격이 ' + 말 + ' ' + r.상태 + ' 정류장이 ' + r.문제곳.length + '곳 생겼습니다. 그 정류장들에서 앞차는 앞앞차와 대체로 정상 간격이었으므로(연쇄 ' + r.연쇄수 + '곳), 이 운행 자체에서 생긴 것으로 봅니다.';
+}
+
+// ③-2 5대 줄 세워 보기 (앞앞차 · 앞차 · 나 · 뒤차 · 뒤뒤차)
+function 다섯대그리기() {
+  var A = 분석[지금노선]; if (!A || 선택.k < 0) return;
+  var d = A.날들.filter(function (x) { return x.날짜 === 선택.날짜; })[0]; if (!d) return;
+  var r = d.운행[선택.k], row = d.칸[선택.k];
+  var 모두 = !!선택.다섯모두;
+  // 정류장 si에서 차 x의 '앞차와 간격' 칸
+  function 간격칸(x, si) {
+    if (x == null || !d.칸[x][si] || d.칸[x][si].간격 == null) return '<td class="c note">-</td>';
+    var c = d.칸[x][si], cls = c.경계 ? '' : (c.종류 === '밀착' ? 'mil' : (c.종류 === '지연' ? 'ji' : ''));
+    return '<td class="c ' + cls + '">' + 소수1(c.간격) + (c.경계 ? '*' : '') + '</td>';
+  }
+  var 줄 = d.정류장.map(function (이름, si) {
+    var c = row[si]; if (!c) return '';
+    if (!모두 && r.문제곳.indexOf(si) < 0) return '';
+    return '<tr><td>' + (si + 1) + ' ' + 글(이름) + '</td>' + 간격칸(c.앞, si) + 간격칸(선택.k, si) + 간격칸(c.뒤, si) + 간격칸(c.뒤뒤, si) +
+      '<td class="note">' + [c.앞앞, c.앞, 선택.k, c.뒤, c.뒤뒤].map(function (x) { return x == null ? '-' : 차번(d.trips[x].차량); }).join(' · ') + '</td></tr>';
+  }).join('');
+  $('fivepanel').innerHTML =
+    '<h2>' + 날짜꼴(d.날짜) + ' ' + r.묶음 + ' · ' + 차번(r.차량) + '번 · ' + 글(기사이름(r.사원)) + ' — 5대 줄 세워 보기</h2>' +
+    '<div class="explain"><b>해석:</b> ' + 해석문장(d, r) + '</div>' +
+    '<p class="note">각 칸은 두 차 사이 간격(분)입니다. 기준 간격 ' + (r.기준 == null ? '-' : 소수1(r.기준) + '분') + ' → 빨강 = ' + 소수1(r.기준 * 밀착_배수) + '분 미만(밀착), 주황 = ' + 소수1(r.기준 * 지연_배수) +
+    '분 초과(지연). 다른 기사의 이름은 넣지 않고 차량 번호(뒤 4자리)만 보여 줍니다. 차 순서는 정류장마다 앞지르기로 바뀔 수 있어 오른쪽에 그 정류장의 차량 순서를 적었습니다.</p>' +
+    '<div class="row"><label><input type="checkbox" id="fiveall"' + (모두 ? ' checked' : '') + '> 모든 정류장 보기</label>' +
+    '<button type="button" id="rawbtn"><span class="step" style="margin:0 4px 0 0">4</span>원본 기록 보기</button></div>' +
+    '<div class="scroll" style="max-height:55vh"><table><tr><th>정류장</th><th class="c">앞앞차↔앞차</th><th class="c">앞차↔나</th><th class="c">나↔뒤차</th><th class="c">뒤차↔뒤뒤차</th><th>차량 순서 (앞앞·앞·나·뒤·뒤뒤)</th></tr>' +
+    (줄 || '<tr><td colspan="6">문제 정류장이 없습니다. \'모든 정류장 보기\'를 체크하세요.</td></tr>') + '</table></div>';
+  $('fivepanel').hidden = false;
+}
+
+// ④ 원본 기록: BIS에 찍힌 통과 시각을 계산 없이 그대로 보여 줍니다.
+function 원본그리기() {
+  var A = 분석[지금노선]; if (!A || 선택.k < 0) return;
+  var d = A.날들.filter(function (x) { return x.날짜 === 선택.날짜; })[0], r = d.운행[선택.k], row = d.칸[선택.k];
+  function 시각칸(x, si, 나) {
+    if (x == null || !d.칸[x][si]) return '<td class="c note">-</td>';
+    return '<td class="c' + (나 ? ' me' : '') + '">' + 차번(d.trips[x].차량) + ' ' + 시분초(d.칸[x][si].통과) + '</td>';
+  }
+  var 줄 = d.정류장.map(function (이름, si) {
+    var c = row[si]; if (!c) return '<tr><td>' + (si + 1) + ' ' + 글(이름) + '</td><td colspan="5" class="note">이 운행 기록 없음</td></tr>';
+    return '<tr><td>' + (si + 1) + ' ' + 글(이름) + '</td>' + 시각칸(c.앞앞, si) + 시각칸(c.앞, si) + 시각칸(선택.k, si, true) + 시각칸(c.뒤, si) + 시각칸(c.뒤뒤, si) + '</tr>';
+  }).join('');
+  $('rawpanel').innerHTML =
+    '<h2><span class="step">4</span>원본 기록 — ' + 날짜꼴(d.날짜) + ' ' + r.묶음 + ' · ' + 차번(r.차량) + '번</h2>' +
+    '<p class="note">BIS 파일에 찍힌 정류장 도착 시각을 계산 없이 그대로 옮겼습니다(차량 번호 뒤 4자리 + 시:분:초). 가운데 회색 칸이 이 기사입니다.</p>' +
+    '<div class="row"><button class="ghost" type="button" id="rawcopy">표 복사 (엑셀에 붙여넣기)</button></div>' +
+    '<div class="scroll"><table id="rawtable"><tr><th>정류장</th><th class="c">앞앞차</th><th class="c">앞차</th><th class="c">나</th><th class="c">뒤차</th><th class="c">뒤뒤차</th></tr>' + 줄 + '</table></div>';
+  $('rawpanel').hidden = false;
+  $('rawpanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------- 파일 읽기 ----------
+// 글자 파일을 읽습니다. utf-8로 먼저 해 보고, 깨지면 윈도우 한글(euc-kr)로 읽습니다.
+function 글자로읽기(f) {
+  return new Promise(function (ok, no) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var buf = new Uint8Array(fr.result);
+      try { ok(new TextDecoder('utf-8', { fatal: true }).decode(buf)); }
+      catch (e) { ok(new TextDecoder('euc-kr').decode(buf)); }
+    };
+    fr.onerror = function () { no(new Error(f.name + ' 파일을 열지 못했습니다.')); };
+    fr.readAsArrayBuffer(f);
+  });
+}
+// CSV 여러 개를 읽어 '노선|날짜'로 모읍니다. 이미 있는 날이면 새 것으로 바꾸고 겹친 수를 셉니다.
+function CSV들읽기(files) {
+  $('msg').textContent = '읽는 중...';
+  var 겹침 = 0, 새날 = 0, 오류 = [];
+  Promise.all(Array.prototype.map.call(files, function (f) {
+    return 글자로읽기(f).then(function (text) {
+      var 날들 = 하루씩(표로(text));
+      if (!날들.length) throw new Error(f.name + ': BIS 운행기록 모양이 아닙니다');
+      날들.forEach(function (rows) {
+        try {
+          var D = 하루해석(rows), key = D.노선 + '|' + D.날짜;
+          if (원본날[key]) 겹침++; else 새날++;
+          원본날[key] = D;
+        } catch (e) { 오류.push(f.name + ': ' + e.message); }
+      });
+    }).catch(function (e) { 오류.push(e.message); });
+  })).then(function () {
+    $('msg').textContent = '새로 들어온 날 ' + 새날 + '일' + (겹침 ? ', 이미 있던 날 ' + 겹침 + '일은 한 번만 셉니다' : '') + (오류.length ? ' · 문제: ' + 오류.join(' / ') : '');
+    전체계산();
+  });
+}
+
+// 이름표: ERP txt(세미콜론 구분, 운전사ID·이름·부서) 또는 엑셀(운전사ID·이름 제목 칸). 주민번호 등 다른 칸은 읽지 않습니다.
+function 이름표읽기(f) {
+  function 끝(맵) {
+    이름맵 = 맵;
+    var 됨 = 저장쓰기(이름표_열쇠, { 맵: 맵, 날짜: new Date().toISOString().slice(0, 10), 파일: f.name });
+    $('msg').textContent = '이름표 ' + Object.keys(맵).length + '명을 읽었습니다.' + (됨 ? ' 이 컴퓨터에 저장했습니다.' : '');
+    이름표상태(); 요약그리기(); if (선택.사원) 기사그리기();
+  }
+  if (/\.(txt|csv)$/i.test(f.name)) {
+    글자로읽기(f).then(function (text) {
+      var 줄 = text.replace(/\r/g, '').split('\n'), h = -1, 칸 = [];
+      for (var i = 0; i < 줄.length && h < 0; i++) { var a = 줄[i].split(';').map(function (x) { return x.trim(); }); if (a.indexOf('운전사ID') >= 0 && a.indexOf('이름') >= 0) { h = i; 칸 = a; } }
+      if (h < 0) throw new Error("'운전사ID'와 '이름' 칸을 찾지 못했습니다.");
+      var ci = 칸.indexOf('운전사ID'), ni = 칸.indexOf('이름'), di = 칸.indexOf('부서'), 부서글자 = $('dept').value.trim(), 맵 = {};
+      for (var j = h + 1; j < 줄.length; j++) {
+        var c = 줄[j].split(';').map(function (x) { return x.trim(); });
+        if (!c[ci] || !c[ni]) continue;
+        if (부서글자 && di >= 0 && (c[di] || '').indexOf(부서글자) < 0) continue;
+        맵[여섯자리(c[ci])] = c[ni];
+      }
+      if (!Object.keys(맵).length) throw new Error('부서에 「' + 부서글자 + '」이(가) 들어간 기사가 없습니다.');
+      끝(맵);
+    }).catch(function (e) { $('msg').textContent = '이름표를 읽지 못했습니다: ' + e.message; });
+    return;
+  }
+  if (!window.XLSX) { $('msg').textContent = '엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.'; return; }
+  var fr = new FileReader();
+  fr.onload = function () {
+    try {
+      var wb = XLSX.read(fr.result, { type: 'array' });
+      var 줄 = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }), h = -1, ci = -1, ni = -1, 맵 = {};
+      for (var i = 0; i < 줄.length && h < 0; i++) { var a = 줄[i].map(function (x) { return String(x).trim(); }); if (a.indexOf('운전사ID') >= 0 && a.indexOf('이름') >= 0) { h = i; ci = a.indexOf('운전사ID'); ni = a.indexOf('이름'); } }
+      if (h < 0) throw new Error("'운전사ID'와 '이름' 칸을 찾지 못했습니다.");
+      for (var j = h + 1; j < 줄.length; j++) { var id = 여섯자리(줄[j][ci]), nm = String(줄[j][ni]).trim(); if (id && nm) 맵[id] = nm; }
+      끝(맵);
+    } catch (e) { $('msg').textContent = '이름표를 읽지 못했습니다: ' + e.message; }
+  };
+  fr.readAsArrayBuffer(f);
+}
+function 이름표상태() {
+  var n = Object.keys(이름맵).length, s = 저장읽기(이름표_열쇠);
+  $('namestate').textContent = n ? '저장된 이름표 ' + n + '명' + (s && s.날짜 ? ' (' + s.날짜 + ')' : '') : '이름표 없음 (없어도 ID로 분석됩니다)';
+}
+
+// ---------- 단추·칸 연결 ----------
+$('file').addEventListener('change', function (e) { if (e.target.files.length) CSV들읽기(e.target.files); e.target.value = ''; });
+var drop = $('drop');
+['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) CSV들읽기(e.dataTransfer.files); });
+$('namefile').addEventListener('change', function (e) { if (e.target.files[0]) 이름표읽기(e.target.files[0]); });
+$('routesel').addEventListener('change', function () { 지금노선 = this.value; 선택 = { 사원: '', 날짜: '', k: -1 }; ['drvpanel', 'fivepanel', 'rawpanel'].forEach(function (id) { $(id).hidden = true; }); 설정칸채우기(); 요약그리기(); });
+$('saveset').addEventListener('click', function () {
+  if ($('first').value && 초로($('first').value) == null) { $('msg').textContent = '첫차 시각을 05:30 처럼 적어 주세요.'; return; }
+  if ($('last').value && 초로($('last').value) == null) { $('msg').textContent = '막차 시각을 22:40 처럼 적어 주세요.'; return; }
+  var 됨 = 설정저장();
+  $('msg').textContent = 지금노선 + ' 설정을 ' + (됨 ? '저장하고 ' : '') + '다시 계산했습니다.';
+  전체계산();
+  if (선택.사원) 기사그리기();
+});
+$('fl_onlybad').addEventListener('change', 요약그리기);
+$('search').addEventListener('input', 기사표그리기);
+// 화면 안에서 새로 그려지는 단추들은 한곳에서 받습니다.
+document.addEventListener('click', function (e) {
+  var t = e.target.closest ? e.target.closest('[data-drv],[data-trip],#rawbtn,#rawcopy') : null; if (!t) return;
+  if (t.hasAttribute('data-drv')) {
+    선택 = { 사원: t.getAttribute('data-drv'), 날짜: '', k: -1, 모두: false };
+    $('fivepanel').hidden = true; $('rawpanel').hidden = true;
+    기사표그리기(); 기사그리기(); $('drvpanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (t.hasAttribute('data-trip')) {
+    var p = t.getAttribute('data-trip').split('|');
+    선택.날짜 = p[0]; 선택.k = +p[1]; 선택.다섯모두 = false;
+    $('rawpanel').hidden = true;
+    기사그리기(); 다섯대그리기(); $('fivepanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (t.id === 'rawbtn') 원본그리기();
+  else if (t.id === 'rawcopy') {
+    var tsv = Array.prototype.map.call($('rawtable').rows, function (tr) { return Array.prototype.map.call(tr.cells, function (c) { return c.textContent; }).join('\t'); }).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(tsv).then(function () { t.textContent = '복사됨'; setTimeout(function () { t.textContent = '표 복사 (엑셀에 붙여넣기)'; }, 1500); });
+  }
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'showall') { 선택.모두 = e.target.checked; 기사그리기(); }
+  if (e.target.id === 'fiveall') { 선택.다섯모두 = e.target.checked; 다섯대그리기(); }
+});
+
+// =====================================================================
+// [v04] 도움말: 마우스를 올리면 설명이 뜹니다.
+// 쉬운 설명: 화면이 새로 그려질 때마다 아래 목록과 맞는 곳에 설명(title)을 달아 줍니다.
+//   설명을 고치거나 더하려면 아래 목록의 글만 바꾸면 됩니다. (앞 = 찾을 곳, 뒤 = 보여 줄 설명)
+// =====================================================================
+// (1) 이름(id)으로 찾는 칸들
+var 도움말_칸 = {
+  '#drop': 'BIS에서 내려받은 운행기록 CSV를 여기에 끌어다 놓거나 눌러서 고릅니다. 여러 주 파일을 한꺼번에 골라도 되고, 같은 날짜가 겹치면 한 번만 셉니다.',
+  '#namefile': '운전자 이름표입니다. 회사 ERP txt(세미콜론 구분) 또는 엑셀(운전사ID·이름 칸)을 올립니다. 한 번 올리면 이 컴퓨터에 기억됩니다. 없어도 ID로 분석됩니다.',
+  '#dept': 'ERP txt를 올릴 때 부서 칸에 이 글자가 들어간 기사만 이름표로 만듭니다. 비우면 전체입니다.',
+  '#namestate': '이 컴퓨터에 저장된 이름표 상태입니다.',
+  '#routesel': '여러 노선의 파일을 올렸을 때 볼 노선을 고릅니다.',
+  '#first': '이 노선의 첫차 계획 출발 시각입니다. 05:30 처럼 적습니다. 그날 기점을 가장 먼저 출발한 운행과 비교합니다.',
+  '#last': '이 노선의 막차 계획 출발 시각입니다. 22:40 처럼 적습니다. 그날 기점을 가장 늦게 출발한 운행과 비교합니다. 자정을 넘으면 00:10 처럼 적어도 됩니다.',
+  '#ampm': '비워 두면 날마다 기사들의 첫 운행 시각에서 오전·오후 근무를 자동으로 나눕니다(권장). 시각(예: 12)을 넣으면 그 시각 전에 첫 운행을 시작한 기사는 오전, 이후는 오후로 나눕니다.',
+  '#early': '첫차·막차가 계획보다 이 분 수를 넘게 일찍 나가면 위반입니다. 예: 1이면 1분 넘게 일찍 나간 경우.',
+  '#late': '첫차·막차가 계획보다 이 분 수를 넘게 늦게 나가면 위반입니다. 예: 3이면 3분 넘게 늦은 경우.',
+  '#saveset': '위 설정을 이 컴퓨터에 저장하고 결과를 다시 계산합니다. 노선마다 따로 저장됩니다.',
+  '#fl_onlybad': '체크하면 위반과 기록 확인만 보여 주고, 풀면 정상까지 모든 날의 첫차·막차를 보여 줍니다.',
+  '#search': '이름이나 ID 일부를 적으면 그 기사만 표에 남깁니다.',
+  '#funnel': '깔때기 그림: 점 하나가 기사 한 명입니다. 가로는 기대 건수(오른쪽일수록 운행이 많아 판단이 확실), 세로는 실제÷기대(1이 평균). 점에 마우스를 올리면 이름과 숫자가 나옵니다.',
+  '#showall': '체크하면 문제가 없던 운행까지 모두 보여 줍니다. 기사가 "평소엔 잘 다닌다"고 할 때 같이 보여 주기 좋습니다.',
+  '#fiveall': '체크하면 문제 정류장뿐 아니라 모든 정류장의 5대 간격을 보여 줍니다.',
+  '#rawbtn': '계산하지 않은 BIS 원본 통과 시각을 초 단위로 보여 줍니다. 기사가 수긍하지 않을 때 보여 주는 마지막 근거입니다.',
+  '#rawcopy': '원본 표를 복사합니다. 엑셀 칸을 누르고 Ctrl+V로 붙여넣으면 칸이 맞춰 들어갑니다.',
+  '#vertop': '프로그램 버전입니다. 파일 이름의 번호와 같아야 합니다.'
+};
+// (2) 화면에 보이는 글자로 찾는 것들: [찾을 글자 모양, 보여 줄 설명]  (표 머리글·카드·판정 글자·단추)
+var 도움말_글자 = [
+  // 요약 카드
+  [/^전체 운행$/, '올린 기간 이 노선의 운행 건수입니다. (버스 한 대가 기점을 출발해 한 바퀴 도는 것이 1회)'],
+  [/^첫차·막차 출발 위반$/, '첫차·막차가 허용 범위를 넘어 일찍 또는 늦게 출발한 건수입니다.'],
+  [/^첫차·막차 \(계획 시각을 넣어 주세요\)$/, '위 노선 설정에 첫차·막차 계획 시각을 넣고 저장하면 점검합니다.'],
+  [/^첫차·막차 기록 확인 필요$/, '계획과 30분 넘게 차이 나서 기사 위반이 아니라 BIS 기록이 빠졌을 수 있는 건수입니다. 배차일보와 맞춰 보세요.'],
+  [/^본인 운행 (밀착|지연)$/, '출발 때는 앞차와 간격이 괜찮았는데 운행 중에 기사 본인이 간격을 좁히거나(밀착) 벌린(지연) 운행 수입니다. 기사 평가에 쓰는 숫자입니다.'],
+  [/^앞차 연쇄/, '앞차가 먼저 그 앞차와 벌어지거나 붙어서, 이 차도 따라서 붙거나 벌어진 운행입니다. 기사 탓으로 보지 않습니다.'],
+  [/^출발부터/, '두 번째 정류장에서 이미 간격이 나빴던 운행입니다. 배차실의 차고지 출발 조정 등일 수 있어 기사 탓으로 보지 않습니다.'],
+  // 첫차·막차 판정
+  [/^정상$/, '허용 범위 안에서 출발했습니다.'],
+  [/^일찍 출발$/, '계획보다 허용 범위를 넘게 일찍 출발했습니다. 승객이 차를 놓칠 수 있어 특히 중요합니다.'],
+  [/^늦게 출발$/, '계획보다 허용 범위를 넘게 늦게 출발했습니다.'],
+  [/^기록 확인$/, '계획과 30분 넘게 차이 납니다. 진짜 첫차·막차 기록이 BIS에서 빠졌을 수 있으니 배차일보로 확인하세요.'],
+  [/^계획 미입력$/, '노선 설정에 계획 시각이 없어 점검하지 못했습니다.'],
+  // 통계 판정
+  [/^확실히 많음$/, '평균적인 기사라도 우연히 이만큼 나올 확률이 0.1% 미만입니다. 깔때기 바깥 빨간 선(99.8%) 위입니다. 상담 대상으로 먼저 보세요.'],
+  [/^많은 편$/, '우연히 이만큼 나올 확률이 2.5% 미만입니다(주황 선 95% 위). 기사가 많으면 우연히도 1~2명은 여기 걸리니 참고로 보세요.'],
+  [/^적은 편$/, '평균보다 뚜렷하게 적습니다. 칭찬할 만한 기사입니다.'],
+  [/^우연 범위$/, '평균과 차이가 있어도 우연히 생길 수 있는 정도입니다. 건수만 보고 판단하지 마세요.'],
+  [/^자료 적음$/, '운행이 적어 기대 건수가 1건도 안 됩니다. 통계로 판단하기 어렵습니다. 한 달 치를 올려 보세요.'],
+  // 기사 근거 판정
+  [/^이상 없음$/, '이 운행은 앞차와 간격이 기준 안에서 유지되었습니다.'],
+  [/^(밀착|지연) · 본인 운행$/, '출발 땐 괜찮았는데 운행 중에 생긴 문제입니다. 5대 보기에서 앞차·앞앞차가 정상이었는지 확인할 수 있습니다.'],
+  [/^(밀착|지연) · 앞차 연쇄$/, '앞차 쪽에서 먼저 시작된 문제입니다. 기사 평가에서 뺍니다.'],
+  [/^(밀착|지연) · 출발부터$/, '출발 때부터 간격이 나빴습니다. 배차·차고지 출발 조정 여부를 확인하세요. 기사 평가에서 뺍니다.'],
+  // 표 머리글
+  [/^기사$/, '기사 이름입니다. 누르면 아래에 그 기사의 근거가 나옵니다. 이름표가 없으면 (이름표 없음)으로 나옵니다.'],
+  [/^ID$/, '운전사ID(6자리)입니다. 비었거나 000000이면 단말기에 ID를 입력하지 않은 운행입니다.'],
+  [/^운행$/, '이 기간에 운행한 횟수입니다.'],
+  [/^첫차·막차 위반$/, '이 기사가 첫차·막차를 허용 범위 밖으로 출발한 횟수입니다.'],
+  [/^통계 판정$/, '본인 운행 문제 건수가 우연으로 볼 수 있는 정도인지 통계로 따진 결과입니다. 아래 \'통계로 보기\' 칸에 자세히 나옵니다.'],
+  [/^실제 건수\(O\)$/, '이 기사의 실제 본인 운행 문제(밀착+지연) 건수입니다.'],
+  [/^기대 건수\(E\)$/, '평균적인 기사가 이 기사와 똑같은 시간대·요일의 운행을 탔다면 나왔을 건수입니다. 저녁·주말을 많이 맡은 기사는 기대 건수도 커집니다.'],
+  [/^O\/E/, '실제 ÷ 기대. 1이면 평균, 2면 평균의 두 배, 0.5면 평균의 절반입니다.'],
+  [/^평균 기사라도 우연히/, '문제가 없는 평균적인 기사라도 운이 나빠 이 건수 이상이 나올 확률입니다. 작을수록 우연이 아니라는 뜻입니다.'],
+  [/^날짜$/, '운행한 날입니다.'],
+  [/^구분$/, '첫차인지 막차인지입니다.'],
+  [/^계획$/, '노선 설정에 넣은 계획 출발 시각입니다.'],
+  [/^실제 출발$/, 'BIS 기점(첫 정류장)에 찍힌 실제 출발 시각입니다.'],
+  [/^차이$/, '실제 − 계획. +는 늦게, −는 일찍 출발한 것입니다.'],
+  [/^차량$/, '차량 번호 뒤 4자리입니다.'],
+  [/^판정$/, '이 운행의 판정 결과입니다. 글자에 마우스를 올리면 뜻이 나옵니다.'],
+  [/^묶음$/, '배차일보처럼 근무(오전/오후)와 그 기사의 그날 n번째 운행으로 묶은 것입니다. 평균 간격도 이 묶음끼리 구합니다.'],
+  [/^기점 출발$/, '이 운행이 기점(첫 정류장)을 출발한 시각입니다.'],
+  [/^기준 간격$/, '이 묶음 차들의 평균 배차간격입니다. 밀착·지연을 판단하는 자입니다.'],
+  [/^출발 간격$/, '두 번째 정류장에서 앞차와의 간격입니다. 기사가 받은 간격으로 보며, 배차 조정이 섞일 수 있어 기사 평가에 쓰지 않습니다. *는 앞차가 다른 묶음 차.'],
+  [/^종점 간격$/, '마지막 정류장에서 앞차와의 간격입니다. 기사가 넘겨준 간격입니다.'],
+  [/^운행 중 변화$/, '종점 간격 − 출발 간격. −면 운행 중에 앞차와 간격을 좁힌 것, +면 벌린 것입니다.'],
+  [/^밀\/지\/잰$/, '밀착 정류장 수 / 지연 정류장 수 / 간격을 잰 정류장 수입니다. 밀착이나 지연이 3곳 이상이면 문제 운행으로 봅니다.'],
+  [/^정류장$/, '정류장 순번과 이름입니다.'],
+  [/^앞앞차↔앞차$/, '앞차가 그 앞차와 얼마나 떨어져 있었나(분). 여기가 벌어져 있으면 앞차가 늦어진 것입니다.'],
+  [/^앞차↔나$/, '이 기사의 차가 앞차와 얼마나 떨어져 있었나(분)입니다.'],
+  [/^나↔뒤차$/, '뒤차가 이 기사의 차와 얼마나 떨어져 있었나(분)입니다.'],
+  [/^뒤차↔뒤뒤차$/, '뒤차와 그 뒤차 사이 간격(분)입니다. 뒤쪽까지 줄줄이 몰렸는지 볼 때 씁니다.'],
+  [/^차량 순서/, '그 정류장을 지난 순서대로 앞앞차·앞차·나·뒤차·뒤뒤차의 차량 번호입니다. 앞지르기가 있으면 정류장마다 바뀝니다.'],
+  [/^(앞앞차|앞차|뒤차|뒤뒤차)$/, '그 정류장을 이 기사 차 앞뒤로 지나간 차의 원본 도착 시각입니다.'],
+  [/^나$/, '이 기사 차의 원본 도착 시각입니다.'],
+  [/^근무별 기사 수/, '그날 오전·오후 근무를 어떻게 나눴는지입니다. 시각은 그 근무 기사들의 첫 운행 시각 범위입니다.'],
+  [/^근무 나눈 결과 확인/, '날짜별로 오전·오후 근무를 어떻게 나눴는지 봅니다. 배차일보와 다르면 알려 주세요.'],
+  // 단추
+  [/^5대 보기$/, '이 운행의 앞앞차·앞차·나·뒤차·뒤뒤차 간격과 해석을 봅니다.'],
+  [/^저장하고 다시 계산$/, '위 설정을 이 컴퓨터에 저장하고 결과를 다시 계산합니다.'],
+  // 기사표의 색칠된 숫자
+  [/^\d+$/, '0이 아니라서 색으로 표시한 건수입니다. 무엇을 센 것인지는 그 칸의 머리글에 마우스를 올려 보세요.']
+];
+// (3) 칸의 모양(색)으로 찾는 것들
+var 도움말_모양 = [
+  ['td.mil', '밀착: 앞차와 간격이 기준 간격의 30% 미만이었습니다.'],
+  ['td.ji', '지연: 앞차와 간격이 기준 간격의 170%를 넘었습니다.'],
+  ['td.me', '이 기사의 차입니다.']
+];
+function 설명붙이기() {
+  Object.keys(도움말_칸).forEach(function (sel) {
+    var el = document.querySelector(sel);
+    if (el && !el.getAttribute('title')) el.setAttribute('title', 도움말_칸[sel]);
+    if (el && el.id) {                              // 칸 옆의 이름표(label)에도 같은 설명
+      var lb = document.querySelector('label[for="' + el.id + '"]');
+      if (lb && !lb.getAttribute('title')) lb.setAttribute('title', 도움말_칸[sel]);
+      var 감싼 = el.closest ? el.closest('label') : null;   // 체크칸처럼 글자가 칸을 감싸고 있는 경우
+      if (감싼 && !감싼.getAttribute('title')) 감싼.setAttribute('title', 도움말_칸[sel]);
+    }
+  });
+  도움말_모양.forEach(function (m) {
+    document.querySelectorAll(m[0]).forEach(function (el) { if (!el.getAttribute('title')) el.setAttribute('title', m[1]); });
+  });
+  document.querySelectorAll('th, button, summary, .card, .tag').forEach(function (el) {
+    if (el.getAttribute('title')) return;            // 이미 설명이 있으면 그대로 둡니다
+    var 글자 = (el.classList.contains('card') ? (el.querySelector('span') || el).textContent : el.textContent).replace(/\s+/g, ' ').trim();
+    for (var i = 0; i < 도움말_글자.length; i++) {
+      if (도움말_글자[i][0].test(글자)) { el.setAttribute('title', 도움말_글자[i][1]); return; }
+    }
+  });
+  // 끝에 *가 붙은 간격 칸
+  document.querySelectorAll('td').forEach(function (el) {
+    if (!el.getAttribute('title') && /\*$/.test(el.textContent.trim())) el.setAttribute('title', '*: 앞차가 다른 묶음(다른 회차) 차라서 잰 간격입니다. 휴식·출발 조정이 섞일 수 있어 판정에서 뺍니다.');
+  });
+}
+var 설명대기 = null;
+var 설명관찰 = new MutationObserver(function () { clearTimeout(설명대기); 설명대기 = setTimeout(설명붙이기, 50); });   // 화면이 바뀔 때마다 잠깐 뒤에 설명을 다시 답니다
+설명관찰.observe(document.body, { childList: true, subtree: true });
+
+// ---------- 처음 열 때 ----------
+(function () {
+  var s = 저장읽기(이름표_열쇠); if (s && s.맵) 이름맵 = s.맵;   // 저장된 이름표 불러오기
+  이름표상태();
+  $('vertop').textContent = VERSION; $('verbot').textContent = VERSION;
+  document.title = '기사 운행 분석기 ' + VERSION;
+  설명붙이기();                                     // [v04] 처음 화면에도 설명을 답니다
+  // [v05] 기존 점검기와 같은 GitHub 주소에서 열었을 때만 '기존 점검기 열기' 링크를 보여 줍니다
+  if (/github\.io$/.test(location.hostname)) $('oldlink').hidden = false;
+})();
+</script>
+</body>
+</html>
