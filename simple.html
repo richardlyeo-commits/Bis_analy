@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- ★ 프로그램 버전: v20261124-05  (파일 이름의 번호와 같습니다) -->
+<!-- ★ 프로그램 버전: v20261203-01  (파일 이름의 번호와 같습니다) -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="program-version" content="v20261124-05">
+<meta name="program-version" content="v20261203-01">
 <title>기사 운행 분석기 (간결판)</title>
 <style>
 /* 화면 색과 글자 모양. 숫자(#...)만 바꾸면 색이 바뀝니다 */
@@ -59,7 +59,8 @@ tr.sel td{outline:2px solid var(--accent);outline-offset:-2px}
 .tag.ok{background:var(--ok-bg);color:var(--ok)} .tag.gray{background:var(--gray-bg);color:var(--muted)}
 .explain{background:var(--gray-bg);border-radius:8px;padding:10px 14px;margin:8px 0}
 #msg{font-weight:700;margin:8px 0 0}
-th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:help}   /* [v04] 설명이 있는 곳은 마우스 모양이 물음표로 바뀝니다 */
+th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:help}
+tr.sec td:first-child{border-left:4px solid var(--amb)}   /* [v20261203-01] 원본 기록에서 회차지 구간 줄 표시 */   /* [v04] 설명이 있는 곳은 마우스 모양이 물음표로 바뀝니다 */
 </style>
 </head>
 <body>
@@ -103,8 +104,15 @@ th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:
       <span>첫차·막차 허용:</span>
       <label for="early">일찍</label><input id="early" class="num" type="number" min="0" step="1">분까지
       <label for="late">늦게</label><input id="late" class="num" type="number" min="0" step="1">분까지
-      <button id="saveset" type="button">저장하고 다시 계산</button>
     </div>
+    <!-- [v20261203-01] 회차지 샛길 점검 구간 -->
+    <div class="row">
+      <span>회차지 샛길 점검 구간:</span>
+      <label for="secA">시작</label><select id="secA"></select>
+      <label for="secB">끝</label><select id="secB"></select>
+      <span class="note" style="margin:0">(질러갈 수 있는 길의 바로 앞 정류장 ~ 다시 노선에 합쳐지는 정류장)</span>
+    </div>
+    <div class="row"><button id="saveset" type="button">저장하고 다시 계산</button></div>
   </section>
 
   <!-- ② 결과 요약 -->
@@ -116,8 +124,17 @@ th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:
     <p class="note">기점(첫 정류장)에서 실제로 찍힌 출발 시각을 설정한 계획 시각과 비교합니다. 계획과 30분 넘게 차이 나면 기사 위반이 아니라 BIS 기록이 빠졌을 수 있어 '기록 확인'으로 따로 표시합니다.</p>
     <div class="row"><label><input type="checkbox" id="fl_onlybad" checked> 위반·확인만 보기</label></div>
     <div class="scroll" style="max-height:40vh"><table id="fltable"></table></div>
+    <!-- [v20261203-01] 회차지 샛길 점검 -->
+    <div id="scbox" hidden>
+      <h3>회차지 샛길 점검 <span class="note" id="scname"></span></h3>
+      <p class="note">회차지 구간을 같은 시간대(앞뒤 90분) 다른 차들보다 <b>2분 이상(또는 25% 이상) 빨리</b> 지나갔거나 그 사이 <b>정류장 기록이 빠진</b> 운행입니다.
+        <b>샛길 의심</b> = 정류장을 건너뛰고 빨리 옴(가장 강한 단서), <b>구간 짧음</b> = 기록은 있는데 빨리 옴, <b>기록 빠짐</b> = 기록만 빠지고 시간은 보통(단말기 문제 가능), <b>전체 우회 추정</b> = 같은 시간대 절반 이상이 같이 건너뜀(공사·통제 가능, 기사 탓 아님).
+        '원본'을 누르면 그 운행의 정류장별 BIS 시각이 나옵니다.</p>
+      <div class="row"><label><input type="checkbox" id="sc_onlystrong" checked> 샛길 의심·구간 짧음만 보기</label></div>
+      <div class="scroll" style="max-height:40vh"><table id="sctable"></table></div>
+    </div>
     <h3>기사별 요약 <span class="note">(이름을 누르면 3단계 근거가 나옵니다)</span></h3>
-    <p class="note"><b>본인 운행</b> = 출발 때는 괜찮았는데 운행 중에 앞차와 간격을 좁히거나 벌린 운행. <b>앞차 연쇄</b> = 앞차가 먼저 그 앞차와 벌어지거나 붙어서 생긴 것. <b>출발부터</b> = 첫 정류장부터 이미 간격이 나빴던 것(배차·차고지 출발 확인 필요). 기사 평가는 <b>본인 운행</b>과 <b>첫차·막차</b>만 봅니다.</p>
+    <p class="note"><b>본인 운행</b> = 출발 때는 괜찮았는데 운행 중에 앞차와 간격을 좁히거나 벌린 운행. <b>앞차 연쇄</b> = 앞차가 먼저 그 앞차와 벌어지거나 붙어서 생긴 것. <b>출발부터</b> = 첫 정류장부터 이미 간격이 나빴던 것(배차·차고지 출발 확인 필요). 기사 평가는 <b>본인 운행</b>, <b>첫차·막차</b>, <b>회차지 샛길</b>만 봅니다.</p>
     <div class="row"><label for="search">기사 찾기</label><input id="search" type="text" placeholder="이름이나 ID"></div>
     <div class="scroll"><table id="drvtable"></table></div>
   </section>
@@ -147,7 +164,7 @@ th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 // =====================================================================
-// 기사 운행 분석기 (간결판)   버전: v20261124-05   ← 날짜-일련번호
+// 기사 운행 분석기 (간결판)   버전: v20261203-01   ← 날짜-일련번호
 // (버전을 올릴 때는 맨 윗줄 주석, meta, 아래 VERSION, 이 줄 4곳을 같이 고칩니다)
 //
 // 이 프로그램이 하는 일 (쉬운 말)
@@ -170,8 +187,11 @@ th[title],.card[title],.tag[title],td[title],label[title],summary[title]{cursor:
 // [v20261124-04 변경] 단추·입력칸·표 머리글·카드·판정 글자·색칠된 칸에 마우스를 올리면 설명이 뜸 (맨 아래 '도움말' 부분). 계산은 그대로.
 // [v20261124-05 변경] GitHub(기존 점검기와 같은 주소)에 simple.html로 올림. 그곳에서 열면 맨 위에 '기존 점검기 열기' 링크가 보이고,
 //                     기존 점검기에서 암호로 연 이름표를 같이 씀(같은 주소라서). 계산은 그대로.
+// [v20261203-01 변경] 회차지 샛길 점검 추가 (5-2번 회차지에서 노선을 벗어나 아파트 단지로 질러가는 운행 찾기).
+//                     노선 설정에서 구간(시작~끝 정류장)을 고르면, 사이 정류장 기록 빠짐 + 같은 시간대보다 짧은 구간 시간으로 판별.
+//                     같은 시간대 절반 이상이 같이 건너뛰면 공사·통제 우회로 보고 기사 탓에서 뺌. 기존 판정은 그대로.
 // =====================================================================
-var VERSION = 'v20261124-05';
+var VERSION = 'v20261203-01';
 
 // ---------- [기준값] 여기 숫자만 바꾸면 판정이 더 엄격/느슨해집니다 ----------
 var 밀착_배수 = 0.3;        // 앞차와 간격이 기준의 0.3배 미만이면 '밀착 정류장'
@@ -180,6 +200,11 @@ var 최소_위반곳 = 3;        // 밀착(지연) 정류장이 이 개수 이�
 var 연쇄_비율 = 0.5;        // 문제 정류장 중 이 비율 이상에서 앞차가 반대 문제면 '앞차 연쇄'
 var 기준제외_초 = 10800;    // 묶음 가운데 시각에서 3시간 넘게 벗어난 차는 평균 간격 계산에서 뺍니다(대차 등)
 var 기록확인_분 = 30;       // 첫차·막차가 계획과 이만큼 넘게 차이 나면 '기록 확인'(BIS 누락 가능)
+// [v20261203-01] 회차지 샛길 점검 기준값
+var 단축_분 = 2;            // 회차지 구간을 같은 시간대 보통보다 이 분 수 이상 빨리 지나가면 '짧음'
+var 단축_비율 = 0.25;       // ...또는 보통 시간의 이 비율(25%) 이상 빨리. 둘 중 큰 쪽을 기준으로 씁니다
+var 비교창_분 = 90;         // '같은 시간대' = 이 운행의 구간 시작 시각 앞뒤 90분 안의 다른 운행
+var 전체우회_비율 = 0.5;    // 같은 시간대 운행의 절반 이상이 같이 그랬으면 공사·통제 우회로 보고 기사 탓에서 뺍니다
 var 기본설정 = { 일찍: 1, 늦게: 3 };   // 처음 쓰는 노선의 기본값 (근무 나누는 시각은 [v03]부터 자동)
 // [v02] 통계 기준값
 var 주의_확률 = 0.025;     // 우연히 이만큼 많이 나올 확률이 2.5%보다 작으면 '많은 편(주의)'   (깔때기 바깥 선 95%)
@@ -520,16 +545,66 @@ function 하루분석(D, 설정) {
       첫막.push(o);
     });
   }
+  // (8) [v20261203-01] 회차지 샛길 점검
+  //   설정에서 고른 회차지 구간(시작 정류장 → 끝 정류장)을 운행마다 몇 분에 지나갔는지,
+  //   그 사이 정류장 기록이 빠졌는지 봅니다. 질러가면 '정류장 기록이 빠지고' '구간 시간이 짧아집니다'.
+  var 구 = 구간찾기(도착, 설정.구간), 샛길 = [];
+  if (구) {
+    var 기록 = trips.map(function (t, k) {
+      var s = 도착[구.a].시각[k], e = 도착[구.b].시각[k];
+      if (s == null || e == null) return null;                       // 구간 시작이나 끝 기록이 없으면 판단하지 않습니다
+      var 빠진 = [];
+      for (var si = 구.a + 1; si < 구.b; si++) if (도착[si].시각[k] == null) 빠진.push(도착[si].이름);
+      return { k: k, 시작: s, 시간: (e - s) / 60, 빠진: 빠진, 판정: '', 보통: null };
+    }).filter(function (x) { return x; });
+    기록.forEach(function (x) {
+      var 창 = 기록.filter(function (y) { return Math.abs(y.시작 - x.시작) <= 비교창_분 * 60; });   // 같은 시간대(자기 포함)
+      var 빠진수 = 창.filter(function (y) { return y.빠진.length; }).length;
+      // 같은 시간대 절반 이상이 같은 정류장을 건너뛰었으면 공사·통제로 다 같이 돌아간 것으로 봅니다
+      if (x.빠진.length && 창.length >= 3 && 빠진수 / 창.length >= 전체우회_비율) { x.판정 = '전체 우회 추정'; return; }
+      // 보통 시간 = 같은 시간대에 정류장을 모두 지난 다른 운행들의 가운데 값 (3대가 안 되면 그날 전체에서)
+      var 이웃 = 창.filter(function (y) { return y !== x && !y.빠진.length; });
+      if (이웃.length < 3) 이웃 = 기록.filter(function (y) { return y !== x && !y.빠진.length; });
+      if (!이웃.length) return;
+      x.보통 = 중앙값(이웃.map(function (y) { return y.시간; }));
+      var 짧음 = x.보통 - x.시간 >= Math.max(단축_분, x.보통 * 단축_비율);
+      if (x.빠진.length && 짧음) x.판정 = '샛길 의심';          // 정류장을 건너뛰고 빨리 왔음 → 가장 강한 단서
+      else if (짧음) x.판정 = '구간 짧음';                        // 기록은 다 있는데 빨리 왔음 (BIS가 빈 정류장 시각을 채워 넣었을 수도)
+      else if (x.빠진.length) x.판정 = '기록 빠짐';               // 정류장 기록만 빠지고 시간은 보통 → 단말기 문제일 가능성
+    });
+    기록.forEach(function (x) {
+      if (!x.판정) return;
+      운행[x.k].샛길 = x.판정;
+      샛길.push({ k: x.k, 차량: trips[x.k].차량, 사원: trips[x.k].사원, 묶음: 운행[x.k].묶음, 시작: x.시작, 시간: x.시간, 보통: x.보통, 빠진: x.빠진, 판정: x.판정 });
+    });
+  }
+
   return { 날짜: D.날짜, 노선: D.노선, trips: trips, 정류장: 도착.map(function (s) { return s.이름; }), 칸: 칸, 운행: 운행, 첫막: 첫막,
+           구간: 구, 샛길: 샛길,                               // [v20261203-01] 회차지 구간 위치와 샛길 점검 결과
            // [v03] 그날 근무를 어떻게 나눴는지 (화면에서 확인용)
            근무: 근무.map(function (g) { return { 이름: g.이름, 수: g.사람.length, 처음: g.사람[0].t, 끝: g.사람[g.사람.length - 1].t }; }),
            자동: 설정.근무나눔 == null || 설정.근무나눔 === '' };
 }
 
+// [v20261203-01] 설정에 저장한 회차지 구간을 그날 정류장 목록에서 찾습니다.
+// 같은 이름 정류장이 두 번 나올 수 있어서(가는 길·오는 길), 저장할 때의 순번에 가장 가까운 것을 고릅니다.
+// 구간 = { 시작이름, 시작번, 끝이름, 끝번 } (번 = 0부터 센 순번) → 돌려주는 값 { a, b } 또는 null
+function 구간찾기(도착, 구간) {
+  if (!구간 || !구간.시작이름 || !구간.끝이름) return null;
+  function 찾기(이름, 번, 이후) {
+    var best = -1, bd = 1e9;
+    도착.forEach(function (s, i) { if (s.이름 === 이름 && i > 이후 && Math.abs(i - 번) < bd) { bd = Math.abs(i - 번); best = i; } });
+    return best;
+  }
+  var a = 찾기(구간.시작이름, 구간.시작번, -1); if (a < 0) return null;
+  var b = 찾기(구간.끝이름, 구간.끝번, a); if (b < 0) return null;
+  return { a: a, b: b };
+}
+
 // 기사별로 모읍니다. 날들 = 하루분석 결과 목록
 function 기사모으기(날들) {
   var 맵 = {};
-  function 칸얻기(id) { return 맵[id] || (맵[id] = { 사원: id, 운행: 0, 첫막위반: 0, 본인밀착: 0, 본인지연: 0, 연쇄: 0, 출발부터: 0 }); }
+  function 칸얻기(id) { return 맵[id] || (맵[id] = { 사원: id, 운행: 0, 첫막위반: 0, 본인밀착: 0, 본인지연: 0, 연쇄: 0, 출발부터: 0, 샛길: 0 }); }
   날들.forEach(function (d) {
     d.운행.forEach(function (r) {
       var x = 칸얻기(ID없음(r.사원) ? '(ID 없음)' : r.사원);
@@ -537,13 +612,14 @@ function 기사모으기(날들) {
       if (r.원인 === '본인 운행') { if (r.상태 === '밀착') x.본인밀착++; else x.본인지연++; }
       else if (r.원인 === '앞차 연쇄') x.연쇄++;
       else if (r.원인 === '출발부터') x.출발부터++;
+      if (r.샛길 === '샛길 의심' || r.샛길 === '구간 짧음') x.샛길++;     // [v20261203-01] 회차지 샛길 (전체 우회·기록 빠짐은 기사 탓이 아님)
     });
     d.첫막.forEach(function (f) {
       if (f.판정 === '일찍 출발' || f.판정 === '늦게 출발') 칸얻기(ID없음(f.사원) ? '(ID 없음)' : f.사원).첫막위반++;
     });
   });
   return Object.keys(맵).map(function (id) { return 맵[id]; }).sort(function (a, b) {
-    return (b.첫막위반 + b.본인밀착 + b.본인지연) - (a.첫막위반 + a.본인밀착 + a.본인지연) || b.연쇄 - a.연쇄;
+    return (b.첫막위반 + b.본인밀착 + b.본인지연 + b.샛길) - (a.첫막위반 + a.본인밀착 + a.본인지연 + a.샛길) || b.연쇄 - a.연쇄;
   });
 }
 
@@ -633,13 +709,21 @@ function 설정얻기(노선) {
   var 전체 = 저장읽기(설정_열쇠) || {}, 공통 = 전체.공통 || {}, 노 = (전체.노선 || {})[노선] || {};
   // [v03] 근무나눔: 비어 있으면(null) 자동. 예전 버전에서 저장한 '오전기준'은 쓰지 않습니다(자동이 기본).
   return { 근무나눔: 노.근무나눔 != null && 노.근무나눔 !== '' ? 노.근무나눔 : null, 첫차: 노.첫차 || '', 막차: 노.막차 || '',
+           구간: 노.구간 || null,                                   // [v20261203-01] 회차지 샛길 점검 구간
+
            일찍: 공통.일찍 != null ? 공통.일찍 : 기본설정.일찍, 늦게: 공통.늦게 != null ? 공통.늦게 : 기본설정.늦게 };
 }
 function 설정저장() {
   var 전체 = 저장읽기(설정_열쇠) || {};
   전체.노선 = 전체.노선 || {};
   var 나눔 = $('ampm').value.trim();                 // 비워 두면 자동
-  전체.노선[지금노선] = { 첫차: $('first').value.trim(), 막차: $('last').value.trim(), 근무나눔: 나눔 === '' ? null : +나눔 };
+  // [v20261203-01] 회차지 구간: 고른 정류장의 이름과 순번을 함께 저장합니다 (같은 이름이 두 번 나오는 노선이 있어서)
+  var 구간 = null, 이름들 = 분석[지금노선] ? 분석[지금노선].날들[0].정류장 : [];
+  if ($('secA').value !== '' && $('secB').value !== '') {
+    var a = +$('secA').value, b = +$('secB').value;
+    구간 = { 시작번: a, 시작이름: 이름들[a], 끝번: b, 끝이름: 이름들[b] };
+  }
+  전체.노선[지금노선] = { 첫차: $('first').value.trim(), 막차: $('last').value.trim(), 근무나눔: 나눔 === '' ? null : +나눔, 구간: 구간 };
   전체.공통 = { 일찍: +$('early').value, 늦게: +$('late').value };
   return 저장쓰기(설정_열쇠, 전체);
 }
@@ -647,6 +731,14 @@ function 설정칸채우기() {
   var s = 설정얻기(지금노선);
   $('first').value = s.첫차; $('last').value = s.막차; $('ampm').value = s.근무나눔 == null ? '' : s.근무나눔;
   $('early').value = s.일찍; $('late').value = s.늦게;
+  // [v20261203-01] 회차지 구간 고르는 칸: 이 노선 첫날의 정류장 목록으로 채웁니다
+  var 이름들 = 분석[지금노선] ? 분석[지금노선].날들[0].정류장 : [];
+  var 고르기 = '<option value="">점검 안 함</option>' + 이름들.map(function (n, i) { return '<option value="' + i + '">' + (i + 1) + ' ' + 글(n) + '</option>'; }).join('');
+  $('secA').innerHTML = 고르기; $('secB').innerHTML = 고르기;
+  if (s.구간) {
+    var 구 = 구간찾기(이름들.map(function (n) { return { 이름: n }; }), s.구간);
+    if (구) { $('secA').value = 구.a; $('secB').value = 구.b; }
+  }
 }
 
 // 올린 날들을 노선별로 다시 계산합니다.
@@ -683,6 +775,7 @@ function 요약그리기() {
   var 첫막확인 = 첫막.filter(function (f) { return f.판정 === '기록 확인'; }).length;
   var 미입력 = 첫막.some(function (f) { return f.판정 === '계획 미입력'; });
   function 센다(원인, 상태) { return 운행.filter(function (r) { return r.원인 === 원인 && (!상태 || r.상태 === 상태); }).length; }
+  var 샛길수 = 운행.filter(function (r) { return r.샛길 === '샛길 의심' || r.샛길 === '구간 짧음'; }).length;   // [v20261203-01]
   $('sumtitle').textContent = 지금노선 + ' · ' + 날짜꼴(날[0].날짜) + ' ~ ' + 날짜꼴(날[날.length - 1].날짜) + ' (' + 날.length + '일)';
   function 카드(값, 이름, 종류) { return '<div class="card ' + (종류 || '') + '"><b>' + 값 + '</b><span>' + 이름 + '</span></div>'; }
   $('cards').innerHTML =
@@ -692,7 +785,8 @@ function 요약그리기() {
     카드(센다('본인 운행', '지연') + '회', '본인 운행 지연', 센다('본인 운행', '지연') ? 'warn' : 'good') +
     카드(센다('앞차 연쇄') + '회', '앞차 연쇄 (기사 탓 아님)') +
     카드(센다('출발부터') + '회', '출발부터 (배차·차고지 확인)') +
-    (첫막확인 ? 카드(첫막확인 + '건', '첫차·막차 기록 확인 필요', 'warn') : '');
+    (첫막확인 ? 카드(첫막확인 + '건', '첫차·막차 기록 확인 필요', 'warn') : '') +
+    (설정얻기(지금노선).구간 ? 카드(샛길수 + '회', '회차지 샛길 의심', 샛길수 ? 'bad' : 'good') : '');   // [v20261203-01]
 
   // 첫차·막차 표
   var 위반만 = $('fl_onlybad').checked;
@@ -705,6 +799,8 @@ function 요약그리기() {
   $('fltable').innerHTML = '<tr><th>날짜</th><th>구분</th><th>계획</th><th>실제 출발</th><th>차이</th><th>차량</th><th>기사</th><th>ID</th><th>판정</th></tr>' +
     (줄.length ? 줄.join('') : '<tr><td colspan="9">' + (미입력 ? '위 노선 설정에 첫차·막차 계획 시각을 넣고 저장하세요.' : '위반이 없습니다.') + '</td></tr>');
 
+  샛길표그리기();   // [v20261203-01]
+
   // [v03] 날짜별로 근무를 어떻게 나눴는지 보여 줍니다. (배차일보와 맞는지 확인용)
   var 열림 = $('shiftinfo').open;
   $('shiftinfo').innerHTML = '<summary style="cursor:pointer"><b>근무 나눈 결과 확인</b> <span class="note">(' + (날[0].자동 ? '날마다 자동' : '설정한 시각으로') + ' · 배차일보와 다르면 알려 주세요)</span></summary>' +
@@ -716,6 +812,29 @@ function 요약그리기() {
 
   기사표그리기();
   통계그리기();
+}
+
+// [v20261203-01] 회차지 샛길 점검 표
+function 샛길표그리기() {
+  var A = 분석[지금노선], s = 설정얻기(지금노선);
+  $('scbox').hidden = !(A && s.구간);
+  if (!A || !s.구간) return;
+  $('scname').textContent = '(' + s.구간.시작이름 + ' → ' + s.구간.끝이름 + ')';
+  var 강한것만 = $('sc_onlystrong').checked, 줄 = [], 못찾음 = 0;
+  A.날들.forEach(function (d) {
+    if (!d.구간) { 못찾음++; return; }
+    d.샛길.forEach(function (x) {
+      if (강한것만 && x.판정 !== '샛길 의심' && x.판정 !== '구간 짧음') return;
+      var cls = x.판정 === '샛길 의심' ? 'mil' : (x.판정 === '구간 짧음' ? 'ji' : 'gray');
+      줄.push('<tr><td>' + 날짜꼴(d.날짜) + '</td><td>' + x.묶음 + '</td><td>' + 시분(x.시작) + '</td><td>' + 차번(x.차량) + '</td><td>' + 글(기사이름(x.사원)) + '</td><td>' + 글(ID없음(x.사원) ? '' : x.사원) +
+        '</td><td class="r">' + 분초(x.시간) + '</td><td class="r">' + (x.보통 == null ? '' : 분초(x.보통)) + '</td><td class="r">' + (x.보통 == null ? '' : 분초(x.시간 - x.보통)) +
+        '</td><td>' + (x.빠진.length ? 글(x.빠진.join(', ')) : '') + '</td><td><span class="tag ' + cls + '">' + x.판정 + '</span></td>' +
+        '<td><button class="ghost" type="button" data-raw="' + d.날짜 + '|' + x.k + '|' + 글(x.사원) + '">원본</button></td></tr>');
+    });
+  });
+  $('sctable').innerHTML = '<tr><th>날짜</th><th>묶음</th><th>구간 진입</th><th>차량</th><th>기사</th><th>ID</th><th class="r">구간 시간</th><th class="r">같은 시간대 보통</th><th class="r">차이</th><th>기록 빠진 정류장</th><th>판정</th><th></th></tr>' +
+    (줄.length ? 줄.join('') : '<tr><td colspan="12">해당 운행이 없습니다.</td></tr>') +
+    (못찾음 ? '<tr><td colspan="12" class="note">' + 못찾음 + '일은 정류장 목록에서 이 구간을 찾지 못해 점검하지 못했습니다.</td></tr>' : '');
 }
 
 // [v02] 통계 판정 글자에 색을 입힙니다
@@ -788,15 +907,18 @@ if (window.ResizeObserver) { var 깔때기관찰 = new ResizeObserver(function (
 function 기사표그리기() {
   var A = 분석[지금노선]; if (!A) return;
   var q = $('search').value.trim();
+  var 샛길점검 = !!설정얻기(지금노선).구간;   // [v20261203-01] 구간을 정한 노선만 '회차지 샛길' 칸을 보여 줍니다
   var 줄 = A.기사.filter(function (x) { return !q || (기사이름(x.사원) + ' ' + x.사원).indexOf(q) >= 0; }).map(function (x) {
     var 없음 = x.사원 === '(ID 없음)';
     var 굵게 = function (v, cls) { return v ? '<span class="tag ' + cls + '">' + v + '</span>' : '0'; };
     return '<tr' + (x.사원 === 선택.사원 ? ' class="sel"' : '') + '><td><button class="link" type="button" data-drv="' + 글(x.사원) + '">' + 글(기사이름(x.사원)) + '</button>' + (없음 ? ' <span class="note">개인 평가 제외</span>' : '') +
       '</td><td>' + (없음 ? '' : 글(x.사원)) + '</td><td class="c">' + x.운행 + '</td><td class="c">' + 굵게(x.첫막위반, 'mil') + '</td><td class="c">' + 굵게(x.본인밀착, 'mil') +
       '</td><td class="c">' + 굵게(x.본인지연, 'ji') + '</td><td class="c">' + x.연쇄 + '</td><td class="c">' + x.출발부터 +
+      (샛길점검 ? '</td><td class="c">' + 굵게(x.샛길, 'mil') : '') +                                          // [v20261203-01] 회차지 샛길
       '</td><td>' + (A.통계 && A.통계.기사[x.사원] ? 판정태그(A.통계.기사[x.사원].판정) : '') + '</td></tr>';   // [v02] 통계 판정
   });
-  $('drvtable').innerHTML = '<tr><th>기사</th><th>ID</th><th class="c">운행</th><th class="c">첫차·막차 위반</th><th class="c">본인 운행 밀착</th><th class="c">본인 운행 지연</th><th class="c">앞차 연쇄</th><th class="c">출발부터</th><th>통계 판정</th></tr>' + 줄.join('');
+  $('drvtable').innerHTML = '<tr><th>기사</th><th>ID</th><th class="c">운행</th><th class="c">첫차·막차 위반</th><th class="c">본인 운행 밀착</th><th class="c">본인 운행 지연</th><th class="c">앞차 연쇄</th><th class="c">출발부터</th>' +
+    (샛길점검 ? '<th class="c">회차지 샛길</th>' : '') + '<th>통계 판정</th></tr>' + 줄.join('');
 }
 
 // ③ 기사 한 명의 근거
@@ -880,13 +1002,21 @@ function 원본그리기() {
     if (x == null || !d.칸[x][si]) return '<td class="c note">-</td>';
     return '<td class="c' + (나 ? ' me' : '') + '">' + 차번(d.trips[x].차량) + ' ' + 시분초(d.칸[x][si].통과) + '</td>';
   }
+  // [v20261203-01] 회차지 구간에 든 정류장 줄은 왼쪽에 주황 막대를 그어 표시합니다
+  function 구간안(si) { return d.구간 && si >= d.구간.a && si <= d.구간.b; }
   var 줄 = d.정류장.map(function (이름, si) {
-    var c = row[si]; if (!c) return '<tr><td>' + (si + 1) + ' ' + 글(이름) + '</td><td colspan="5" class="note">이 운행 기록 없음</td></tr>';
-    return '<tr><td>' + (si + 1) + ' ' + 글(이름) + '</td>' + 시각칸(c.앞앞, si) + 시각칸(c.앞, si) + 시각칸(선택.k, si, true) + 시각칸(c.뒤, si) + 시각칸(c.뒤뒤, si) + '</tr>';
+    var tr = '<tr' + (구간안(si) ? ' class="sec"' : '') + '>';
+    var c = row[si]; if (!c) return tr + '<td>' + (si + 1) + ' ' + 글(이름) + '</td><td colspan="5" class="note">이 운행 기록 없음 (이 정류장을 지난 기록이 BIS에 없음)</td></tr>';
+    return tr + '<td>' + (si + 1) + ' ' + 글(이름) + '</td>' + 시각칸(c.앞앞, si) + 시각칸(c.앞, si) + 시각칸(선택.k, si, true) + 시각칸(c.뒤, si) + 시각칸(c.뒤뒤, si) + '</tr>';
   }).join('');
+  // [v20261203-01] 이 운행이 회차지 샛길 점검에 걸렸으면 요약을 위에 보여 줍니다
+  var 샛 = (d.샛길 || []).filter(function (x) { return x.k === 선택.k; })[0];
+  var 샛글 = !샛 ? '' : '<div class="explain"><b>회차지 구간 ' + 글(d.정류장[d.구간.a]) + ' → ' + 글(d.정류장[d.구간.b]) + ':</b> 이 운행 ' + 분초(샛.시간) +
+    (샛.보통 == null ? '' : ', 같은 시간대 다른 차 보통 ' + 분초(샛.보통) + ' (' + 분초(샛.시간 - 샛.보통) + ')') +
+    (샛.빠진.length ? '. 기록이 없는 정류장: ' + 글(샛.빠진.join(', ')) : '') + ' → <b>' + 샛.판정 + '</b>. 아래 주황 막대 줄이 회차지 구간입니다.</div>';
   $('rawpanel').innerHTML =
     '<h2><span class="step">4</span>원본 기록 — ' + 날짜꼴(d.날짜) + ' ' + r.묶음 + ' · ' + 차번(r.차량) + '번</h2>' +
-    '<p class="note">BIS 파일에 찍힌 정류장 도착 시각을 계산 없이 그대로 옮겼습니다(차량 번호 뒤 4자리 + 시:분:초). 가운데 회색 칸이 이 기사입니다.</p>' +
+    '<p class="note">BIS 파일에 찍힌 정류장 도착 시각을 계산 없이 그대로 옮겼습니다(차량 번호 뒤 4자리 + 시:분:초). 가운데 회색 칸이 이 기사입니다.</p>' + 샛글 +
     '<div class="row"><button class="ghost" type="button" id="rawcopy">표 복사 (엑셀에 붙여넣기)</button></div>' +
     '<div class="scroll"><table id="rawtable"><tr><th>정류장</th><th class="c">앞앞차</th><th class="c">앞차</th><th class="c">나</th><th class="c">뒤차</th><th class="c">뒤뒤차</th></tr>' + 줄 + '</table></div>';
   $('rawpanel').hidden = false;
@@ -984,16 +1114,25 @@ $('routesel').addEventListener('change', function () { 지금노선 = this.value
 $('saveset').addEventListener('click', function () {
   if ($('first').value && 초로($('first').value) == null) { $('msg').textContent = '첫차 시각을 05:30 처럼 적어 주세요.'; return; }
   if ($('last').value && 초로($('last').value) == null) { $('msg').textContent = '막차 시각을 22:40 처럼 적어 주세요.'; return; }
+  if (($('secA').value === '') !== ($('secB').value === '')) { $('msg').textContent = '회차지 구간은 시작과 끝을 둘 다 고르거나 둘 다 \'점검 안 함\'으로 두세요.'; return; }
+  if ($('secA').value !== '' && +$('secB').value <= +$('secA').value + 1) { $('msg').textContent = '회차지 구간의 끝은 시작보다 두 정류장 이상 뒤여야 합니다 (사이에 건너뛸 정류장이 있어야 함).'; return; }
   var 됨 = 설정저장();
   $('msg').textContent = 지금노선 + ' 설정을 ' + (됨 ? '저장하고 ' : '') + '다시 계산했습니다.';
   전체계산();
   if (선택.사원) 기사그리기();
 });
 $('fl_onlybad').addEventListener('change', 요약그리기);
+$('sc_onlystrong').addEventListener('change', 샛길표그리기);   // [v20261203-01]
 $('search').addEventListener('input', 기사표그리기);
 // 화면 안에서 새로 그려지는 단추들은 한곳에서 받습니다.
 document.addEventListener('click', function (e) {
-  var t = e.target.closest ? e.target.closest('[data-drv],[data-trip],#rawbtn,#rawcopy') : null; if (!t) return;
+  var t = e.target.closest ? e.target.closest('[data-drv],[data-trip],[data-raw],#rawbtn,#rawcopy') : null; if (!t) return;
+  if (t.hasAttribute('data-raw')) {                 // [v20261203-01] 샛길 표의 '원본' 단추: 그 운행의 원본 기록으로 바로 갑니다
+    var q = t.getAttribute('data-raw').split('|');
+    선택 = { 사원: ID없음(q[2]) ? '(ID 없음)' : q[2], 날짜: q[0], k: +q[1], 모두: false };
+    $('drvpanel').hidden = true; $('fivepanel').hidden = true;
+    원본그리기(); return;
+  }
   if (t.hasAttribute('data-drv')) {
     선택 = { 사원: t.getAttribute('data-drv'), 날짜: '', k: -1, 모두: false };
     $('fivepanel').hidden = true; $('rawpanel').hidden = true;
@@ -1039,7 +1178,11 @@ var 도움말_칸 = {
   '#fiveall': '체크하면 문제 정류장뿐 아니라 모든 정류장의 5대 간격을 보여 줍니다.',
   '#rawbtn': '계산하지 않은 BIS 원본 통과 시각을 초 단위로 보여 줍니다. 기사가 수긍하지 않을 때 보여 주는 마지막 근거입니다.',
   '#rawcopy': '원본 표를 복사합니다. 엑셀 칸을 누르고 Ctrl+V로 붙여넣으면 칸이 맞춰 들어갑니다.',
-  '#vertop': '프로그램 버전입니다. 파일 이름의 번호와 같아야 합니다.'
+  '#vertop': '프로그램 버전입니다. 파일 이름의 번호와 같아야 합니다.',
+  // [v20261203-01] 회차지 샛길
+  '#secA': '회차지 샛길 점검 구간의 시작 정류장입니다. 샛길로 빠질 수 있는 곳 바로 앞 정류장을 고릅니다. (예: 5-2번은 LG아파트후문 쪽)',
+  '#secB': '회차지 샛길 점검 구간의 끝 정류장입니다. 샛길로 갔다가 다시 노선에 합쳐지는 정류장을 고릅니다. 시작과 끝 사이에 건너뛸 수 있는 정류장이 있어야 합니다.',
+  '#sc_onlystrong': '체크하면 기사 탓으로 보는 샛길 의심·구간 짧음만 보여 줍니다. 풀면 기록 빠짐·전체 우회 추정까지 모두 보여 줍니다.'
 };
 // (2) 화면에 보이는 글자로 찾는 것들: [찾을 글자 모양, 보여 줄 설명]  (표 머리글·카드·판정 글자·단추)
 var 도움말_글자 = [
@@ -1105,6 +1248,18 @@ var 도움말_글자 = [
   // 단추
   [/^5대 보기$/, '이 운행의 앞앞차·앞차·나·뒤차·뒤뒤차 간격과 해석을 봅니다.'],
   [/^저장하고 다시 계산$/, '위 설정을 이 컴퓨터에 저장하고 결과를 다시 계산합니다.'],
+  // [v20261203-01] 회차지 샛길
+  [/^회차지 샛길 의심$/, '회차지 구간에서 샛길 의심·구간 짧음으로 나온 운행 수입니다. 아래 \'회차지 샛길 점검\' 표에서 하나씩 원본을 볼 수 있습니다.'],
+  [/^회차지 샛길$/, '이 기사의 회차지 샛길 의심·구간 짧음 운행 수입니다. 전체 우회 추정과 기록 빠짐은 기사 탓이 아니라 세지 않습니다.'],
+  [/^샛길 의심$/, '회차지 구간 사이 정류장 기록이 빠졌고, 같은 시간대 다른 차보다 구간을 크게 빨리 지나갔습니다. 노선을 벗어나 질러갔을 가능성이 가장 큰 경우입니다.'],
+  [/^구간 짧음$/, '정류장 기록은 다 있는데 구간을 크게 빨리 지나갔습니다. BIS가 지나지 않은 정류장 시각을 채워 넣었을 수도 있어 원본을 확인하세요. (승객이 없어 빨랐을 수도 있음)'],
+  [/^기록 빠짐$/, '정류장 기록은 빠졌지만 구간 시간은 보통입니다. 단말기·GPS 문제일 가능성이 커서 기사 탓으로 세지 않습니다.'],
+  [/^전체 우회 추정$/, '같은 시간대 다른 차의 절반 이상도 같은 정류장을 건너뛰었습니다. 공사·통제로 다 같이 돌아갔을 가능성이 커서 기사 탓으로 세지 않습니다.'],
+  [/^구간 진입$/, '이 운행이 회차지 구간 시작 정류장을 지난 시각입니다.'],
+  [/^구간 시간$/, '회차지 구간 시작 정류장에서 끝 정류장까지 걸린 시간입니다.'],
+  [/^같은 시간대 보통$/, '앞뒤 90분 안에 정류장을 모두 지난 다른 운행들의 구간 시간 가운데 값입니다.'],
+  [/^기록 빠진 정류장$/, '회차지 구간 사이에서 이 운행의 BIS 기록이 없는 정류장입니다. 질러갔다면 여기가 비게 됩니다.'],
+  [/^원본$/, '이 운행의 정류장별 BIS 원본 시각을 봅니다. 회차지 구간은 주황 막대로 표시됩니다.'],
   // 기사표의 색칠된 숫자
   [/^\d+$/, '0이 아니라서 색으로 표시한 건수입니다. 무엇을 센 것인지는 그 칸의 머리글에 마우스를 올려 보세요.']
 ];
