@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!-- ★ 프로그램 버전: v20261207-01 -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="program-version" content="v20261207-01">
+<title>BIS 운행기록 분석 v20261207-01</title>
+<style>
+/* 화면 전체를 "위쪽 메뉴 줄 + 아래쪽 본 화면" 두 칸으로 나눕니다 */
+html, body { margin: 0; height: 100%; font-family: 'Malgun Gothic', sans-serif; }
+body { display: flex; flex-direction: column; background: #f4f6f8; }
+#bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+       padding: 8px 14px; background: #1f3a5f; color: #fff; }
+#bar b { font-size: 16px; }
+#bar select { font-size: 15px; padding: 5px 8px; border-radius: 6px; border: 0; }
+#bar .ver { margin-left: auto; font-size: 12px; opacity: .8; }
+#desc { font-size: 13px; opacity: .9; }
+/* 본 화면: 남은 공간을 전부 차지 */
+#view { flex: 1; width: 100%; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <b>BIS 운행기록 분석</b>
+  <!-- 드롭다운: 여기서 어떤 점검 방식을 쓸지 고릅니다 -->
+  <select id="mode" title="사용할 점검 방식을 고릅니다. 이름표·설정은 두 방식이 함께 씁니다.">
+    <option value="rule">사내규정판 (공식 선정)</option>
+    <option value="simple">간결판 (원인 분석·상담)</option>
+  </select>
+  <span id="desc"></span>
+  <span class="ver">v20261207-01</span>
+</div>
+
+<!-- 본 화면: 고른 방식의 파일이 이 안에 열립니다 -->
+<iframe id="view" title="점검 화면"></iframe>
+
+<script>
+// ============================================================
+// BIS 운행기록 분석 - 방식 고르기 화면
+// 버전: v20261207-01
+// [v20261207-01 변경] 새로 만듦. 드롭다운으로 사내규정판(index.html)과 간결판(simple.html)을 골라 씀.
+// 쉬운 설명: 이 파일은 "리모컨" 같은 것입니다. 실제 분석은 index.html / simple.html이 하고,
+//           여기서는 어느 쪽을 아래 칸에 열지만 정합니다.
+//           같은 주소(폴더)에 있어서 이름표·노선 설정(브라우저 저장소)은 둘이 함께 씁니다.
+// ============================================================
+var VERSION = 'v20261207-01';
+
+// [바꾸기 쉬운 곳] 메뉴 항목 : 글자 → 열 파일 이름과 설명
+// 새 방식을 더하고 싶으면 여기 한 줄과 위쪽 <option> 한 줄만 더하면 됩니다.
+var 방식표 = {
+  rule:   { 파일: 'index.html',  설명: '사내 「지연/밀착 승무원 선정기준」으로 공식 선정 · 회차 묶음표 · 상담카드 · 엑셀' },
+  simple: { 파일: 'simple.html', 설명: '규정과 별개 · 앞차 간격 원인 분석 · 첫차/막차 · 통계 · 회차지 샛길 · 원본 기록' }
+};
+var 기억열쇠 = 'bis_방식_v1';   // 마지막에 고른 방식을 기억해 두는 이름
+
+function $(id) { return document.getElementById(id); }
+
+// 저장소 읽기/쓰기 (막힌 환경에서도 오류 없이 넘어가도록 try로 감쌈)
+function 기억읽기() { try { return localStorage.getItem(기억열쇠); } catch (e) { return null; } }
+function 기억쓰기(v) { try { localStorage.setItem(기억열쇠, v); } catch (e) {} }
+
+// 고른 방식을 아래 칸에 열기
+function 열기(방식) {
+  if (!방식표[방식]) 방식 = 'rule';           // 모르는 값이면 사내규정판으로
+  $('mode').value = 방식;
+  $('desc').textContent = 방식표[방식].설명;
+  $('view').src = 방식표[방식].파일;           // 아래 칸에 파일 열기
+  기억쓰기(방식);
+  document.title = 'BIS 운행기록 분석 ' + VERSION;
+  // 주소 끝에 #simple 처럼 남겨 두면, 이 주소를 즐겨찾기해도 같은 방식이 열림
+  try { history.replaceState(null, '', '#' + 방식); } catch (e) {}
+}
+
+// 드롭다운을 바꾸면 곧바로 열기
+$('mode').addEventListener('change', function () { 열기($('mode').value); });
+
+// 처음 열릴 때 : 주소 끝(#...) → 지난번 선택 → 기본(사내규정판) 순서로 정함
+// 기본을 사내규정판으로 둔 이유 : 매일 쓰는 화면이 그대로 먼저 나오게 하려고
+(function 시작() {
+  var 주소값 = (location.hash || '').replace('#', '');
+  열기(방식표[주소값] ? 주소값 : (방식표[기억읽기()] ? 기억읽기() : 'rule'));
+})();
+</script>
+</body>
+</html>
